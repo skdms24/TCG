@@ -3432,8 +3432,8 @@
       "bytes": 5167
     },
     "execution/photo_rotation_successor_20261211.py": {
-      "sha256": "f1a7ba4061dc20aa9d2f0caf11e79f3437d014f318219ea1ee4d111e2778478f",
-      "bytes": 6685
+      "sha256": "2a9921f3c231039ce43a372aa3b360577cff67a1bf9237bfbc785b356b71b3e0",
+      "bytes": 8493
     },
     "execution/photo_snapshot_successor_20261206.py": {
       "sha256": "5185559c3ab3b6d6ff546615c3cfda786b4a0e4205e4b5f6094624b08d690aab",
@@ -5472,8 +5472,8 @@
       "bytes": 13747
     },
     "sync_v376_successor_test_support.py": {
-      "sha256": "638e3a9a6f0f1f9b88af1b140537a6930232a4565a62c59fb8db61b31c617225",
-      "bytes": 362122
+      "sha256": "ffe0c6a45a98ae4287f190d12175c10cee506718d0fde38d14faca08a55063b1",
+      "bytes": 362501
     },
     "tablet_autonomous_evolution_v371.py": {
       "sha256": "cb794bc11ca5c9518a1f37a23e379f9dc192ac417829a70d9d9ce9b50468111b",

@@ -4902,6 +4902,11 @@ def assert_v657_successor(testcase):
             # V1003 UI-review descendant, including uncached live tamper checks.
             from execution.tests.test_ui_review_successor_v1003 import validate_v1003_ui
             testcase.assertTrue(validate_v1003_ui(name, prior_digest=digest))
+        elif name == 'execution/tablet_local_automation.py':
+            from execution.photo_rotation_successor_20261211 import validate_diagnostics
+            testcase.assertEqual(hashlib.sha256(_git_validation_output(
+                ['git','show',candidate+':'+name],cwd=ROOT,timeout=30)).hexdigest(),digest)
+            testcase.assertTrue(validate_diagnostics(candidate))
         elif digest is None:testcase.assertFalse(current.exists(),'unreviewed restored V657 path: '+name)
         else:
             testcase.assertTrue(current.is_file(),name)

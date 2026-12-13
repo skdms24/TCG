@@ -98,7 +98,10 @@ def validate_capacity():
 @head_validation_request(share_objects=True)
 @live_request
 def reviewed_rotation_paths(paths, *, source):
-    """Return only the requested three paths at exact reviewed bytes."""
+    """Return only requested paths at exact reviewed bytes."""
+    if SUPERVISOR in paths and source in SOURCES and source not in BEFORE_SUPERVISOR:
+        validate_diagnostics(source)
+        return {SUPERVISOR} | reviewed_rotation_paths(set(paths)-{SUPERVISOR}, source=source)
     wanted = set(paths) & (PATHS | {LIBRARY})
     if source not in SOURCES or not wanted:
         return set()
@@ -132,3 +135,39 @@ def reviewed_rotation_paths(paths, *, source):
         assert current[path] == pin(after), f"unreviewed rotation manifest: {path}"
     assert manifest(regular(CANDIDATE, MANIFEST)) == expected, "unreviewed rotation manifest delta"
     return wanted
+
+
+SUPERVISOR = 'execution/tablet_local_automation.py'
+DIAGNOSTICS = {SUPERVISOR, 'execution/tablet_diagnostic_summary.py',
+               'execution/tests/test_tablet_diagnostic_summary.py'}
+BEFORE_SUPERVISOR = frozenset((
+    'e5e898f8dd6e93fea5c4042e9ca2c763ab5d0421',
+    '627e4727eae2b69ee4a96e3671928282eaffe849',
+    '3345fb845217d2d331b4feb80180c6a1ac9dfc12',
+))
+
+
+@head_validation_request(share_objects=True)
+@live_request
+def validate_diagnostics(source):
+    base = '3e04c27c6f2865d0548474b38055470d3ebf71ee'
+    candidate = 'cd2c9a0399957839953eb1c4c8580af9014206c8'
+    assert source in SOURCES and source not in BEFORE_SUPERVISOR
+    git('merge-base','--is-ancestor',source,base)
+    git('merge-base','--is-ancestor',candidate,'HEAD')
+    assert git('rev-list','--parents','-n1',candidate).decode().split() == [candidate,base]
+    assert regular(source,SUPERVISOR) == regular(base,SUPERVISOR)
+    paths = git('diff','--no-renames','--name-only','-z',base,candidate)
+    assert set(paths.decode().rstrip(chr(0)).split(chr(0))) == DIAGNOSTICS | {MANIFEST}
+    expected = manifest(regular(base,MANIFEST))
+    assert expected['files'][SUPERVISOR] == pin(regular(base,SUPERVISOR))
+    current = live(MANIFEST)
+    assert regular('HEAD',MANIFEST) == current
+    entries = manifest(current)['files']
+    for name in DIAGNOSTICS:
+        data = regular(candidate,name)
+        assert regular('HEAD',name) == live(name) == data, name
+        assert entries[name] == pin(data)
+        expected['files'][name] = pin(data)
+    assert expected == manifest(regular(candidate,MANIFEST))
+    return True
