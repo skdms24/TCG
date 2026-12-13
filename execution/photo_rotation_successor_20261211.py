@@ -173,6 +173,15 @@ def validate_diagnostics(source):
     assert set(delta.decode().rstrip(chr(0)).split(chr(0))) == (DIAGNOSTICS - {SUPERVISOR}) | {MANIFEST}
     updated = manifest(regular(parent,MANIFEST))
     updated['generated_at'] = '2026-12-13T15:06:15+00:00'
+    status_parent = '26c62b1476336c81079b7383e7b71156b4568eb4'
+    status_tree = '526081087ed74cd67135f391e927fd9ca9a07177'
+    git('merge-base','--is-ancestor',revision,status_parent)
+    [status_revision] = [r.split()[0] for r in rows.decode().splitlines()
+                         if r.split()[1:] == [status_tree,status_parent]]
+    status_delta = git('diff','--name-only','-z','--no-renames',status_parent,status_revision)
+    assert set(status_delta.decode().rstrip(chr(0)).split(chr(0))) == (DIAGNOSTICS - {SUPERVISOR}) | {MANIFEST}
+    status_manifest = manifest(regular(status_parent,MANIFEST))
+    status_manifest['generated_at'] = '2026-12-13T23:56:32+00:00'
     for name in DIAGNOSTICS:
         original = regular(candidate,name)
         assert regular(parent,name) == original, name
@@ -180,8 +189,13 @@ def validate_diagnostics(source):
         expected['files'][name] = pin(original)
         data = regular(revision,name)
         updated['files'][name] = pin(data)
+        assert regular(status_parent,name) == data
+        assert status_manifest['files'][name] == pin(data)
+        data = regular(status_revision,name)
+        status_manifest['files'][name] = pin(data)
         assert regular('HEAD',name) == live(name) == data, name
         assert entries[name] == pin(data)
+    assert status_manifest == manifest(regular(status_revision,MANIFEST))
     assert updated == manifest(regular(revision,MANIFEST))
     assert expected == manifest(regular(candidate,MANIFEST))
     return True
