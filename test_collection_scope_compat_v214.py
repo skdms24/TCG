@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import os
+import sys
 import unittest
+from unittest.mock import patch
+
+import auto_update_all
 
 import feature_contract
 import multi_route_event_discovery
@@ -11,6 +16,23 @@ import validate_external_links
 
 
 class CollectionScopeCompatV214Tests(unittest.TestCase):
+    def test_collector_child_respects_parent_http_budget(self):
+        for inherited, planned, expected in (("30", "60", "30"), ("30", "10", "10"),
+                                             (None, "60", "60"), ("invalid", "25", "25")):
+            with self.subTest(inherited=inherited, planned=planned), patch.dict(os.environ):
+                if inherited is None:
+                    os.environ.pop("TCG_HTTP_TIMEOUT", None)
+                else:
+                    os.environ["TCG_HTTP_TIMEOUT"] = inherited
+                child = dict(os.environ, TCG_HTTP_TIMEOUT=planned)
+                proc = auto_update_all._run_managed_process(
+                    [sys.executable, "-c", "import os; print(os.environ['TCG_HTTP_TIMEOUT'])"],
+                    cwd=auto_update_all.ROOT, timeout=10, env=child,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(proc.stdout.strip(), expected)
+                self.assertEqual(child["TCG_HTTP_TIMEOUT"], planned)
+
     def test_feature_contract_accepts_extended_asia_scope_when_core_matrix_is_complete(self):
         report = feature_contract.audit_feature_contract()
         feature = next(row for row in report["features"] if row["id"] == "promo_collab_movies")

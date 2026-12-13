@@ -4,6 +4,18 @@ import graded_photo_retry_reason_v160 as rr
 
 
 class RetryReasonV160Tests(unittest.TestCase):
+    def test_mixed_legacy_reason_shapes_preserve_other_rows(self):
+        rows = [{'quarantine_reasons': 'HTTP 429', 'evidence_conflicts': False},
+                {'quarantine_reasons': 123, 'evidence_conflicts': True},
+                {'official_result': True, 'evidence_conflicts': []}]
+        before = repr(rows)
+        summary = rr.summarize_rows(rows)
+        self.assertEqual(summary['retryable_count'], 2)
+        counts = {row['code']: row['count'] for row in summary['reason_counts']}
+        self.assertEqual(counts['rate_limited'], 1)
+        self.assertEqual(counts['evidence_conflict'], 1)
+        self.assertEqual(repr(rows), before)
+
     def test_429_and_missing_identity_are_explained(self):
         rows = [{
             'status': 'quarantine_candidate',

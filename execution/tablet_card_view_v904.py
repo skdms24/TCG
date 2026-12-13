@@ -105,7 +105,19 @@ def render(row, picture, *, fx=None):
     # The legacy renderer also prints unvalidated observed dates verbatim.
     if display_row.get('observed_release_date') and not checked_release_date(display_row.get('observed_release_date')):
         display_row['observed_release_date']=''
+    reference=row.get('card_facts')
+    exact=(isinstance(reference,dict) and reference.get('reference_only') is True
+           and reference.get('id') and reference['id']==row.get('card_metadata',{}).get('card_code')
+           and display_row.get('image_id') and not row.get('display_only')
+           and not row.get('card_facts_conflict') and row.get('link_status')=='NEEDS_EXACT_IDENTITY')
+    if exact:
+        # The existing printing field already describes this pending comparison.
+        display_row['work_items']=[w for w in row.get('work_items',[])
+            if not (w.get('action')=='ENRICH_EXACT_METADATA' and w.get('fields')==['printing'])
+            and not (w.get('action')=='VERIFY_EXACT_IDENTITY' and not w.get('fields'))]
     page=render_card(display_row,picture)
+    if exact:
+        page=page.replace('<span class="badge">','<span class="badge">출처 카드번호 일치 · ',1)
     # The catalog and provider/photo identity are independent trust gates.
     # A conflicting or partial catalog must not expose preattached facts,
     # market quotes or exact-card grading links.

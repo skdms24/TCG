@@ -14,8 +14,8 @@ import threading
 from datetime import datetime, timezone
 
 FILENAME = 'unified_entities_v892.json'
-MAX_ROWS = 4000
-MAX_BYTES = 8_000_000
+MAX_ROWS = 7000
+MAX_BYTES = 16_000_000
 ID = re.compile(r'^[0-9a-f]{32}$')
 LOCK = threading.RLock()
 IDENTITY_FIELDS = ('card_code', 'card_number', 'set_code', 'language', 'printing')

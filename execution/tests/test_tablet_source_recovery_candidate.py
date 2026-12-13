@@ -123,3 +123,35 @@ class SourceRecoveryCandidateTests(unittest.TestCase):
         )
         self.assertFalse(gate["allow_execution"])
         self.assertIn("LOW_VERIFIED_CONFIDENCE", gate["reasons"])
+
+    def test_replayed_object_and_mismatched_baseline_do_not_stage(self):
+        self.second = self.first
+        self.assert_held()
+        self.second = self.preview(.78)
+        self.baseline["last_kpis"]["dimensions"]["market_coverage"] = .7
+        self.assert_held()
+
+    def test_recomputed_drift_excludes_mixed_observations(self):
+        for key in ("resource_headroom", "market_freshness", "neural_consensus"):
+            with self.subTest(key=key):
+                self.second = self.preview(.78)
+                self.second["v382_drift"]["components"][key] = .2
+                self.assert_held()
+
+    def test_local_recheck_reads_state_twice_and_never_runs_training(self):
+        from unittest.mock import patch
+        from execution import tablet_source_recovery_candidate as candidate
+        state = {"status": "loaded", "corruption_hold": False, "state": self.baseline}
+        with patch.object(candidate, "load_state", return_value=state) as read, patch(
+                "tablet_autonomous_evolution_v400.run_cycle", return_value=self.first) as run:
+            result = candidate.recheck()
+            self.assertEqual(read.call_count, 2)
+            run.assert_called_once_with(execute=False, apply_capabilities=False, train_meta=False,
+                                        apply_skills=False, persist_outputs=False)
+            self.assertEqual(result["signed_source_change"], .605263)
+            self.assertFalse(result["allow_execution"])
+            self.assertFalse(result["allow_state_write"])
+            read.side_effect = [state, dict(state, status="corrupt")]
+            self.assertNotIn("signed_source_change", candidate.recheck())
+            read.side_effect = [state, dict(state, state=dict(self.baseline, history=[{}]))]
+            self.assertNotIn("signed_source_change", candidate.recheck())

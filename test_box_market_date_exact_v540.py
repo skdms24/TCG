@@ -24,7 +24,7 @@ class BoxStrictMarketDateV540(unittest.TestCase):
         self.assertIn(r"/^20\d{2}-\d{2}-\d{2}$/.test(source)", block)
         self.assertIn("if(!d||d.getTime()>today.getTime())return 9999", block)
         self.assertIn("!recentVerifiedMarketSignal(row))return false", self.source)
-        self.assertIn("if(recentVerifiedMarketSignal(v))trading.add(k)", self.source)
+        self.assertIn("const trading=marketTradingSet(entries,", self.source)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js required")
     def test_actual_hot_and_trading_exclude_date_like_garbage(self):
@@ -72,7 +72,7 @@ marketCache.entries={
 const ranked=hotRows('BOX').map(x=>x.name);
 assert.deepEqual(ranked,['verified']);
 const trading=[...marketTradingSet(marketCache.entries)].sort();
-assert.deepEqual(trading,['JP|verified']);
+assert.deepEqual(trading,[JSON.stringify(['JP','verified','Pokémon'])]);
 console.log(JSON.stringify({pass:true,rejected:bad.length,ranked,trading}));
 """
         run = subprocess.run(

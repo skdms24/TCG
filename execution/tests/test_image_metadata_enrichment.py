@@ -13,7 +13,7 @@ import tablet_image_library_v1 as library
 from execution import tablet_catalog_bridge as bridge
 
 
-class ImageMetadataTests(unittest.TestCase):
+class ImageFixture(unittest.TestCase):
     def setUp(self):
         temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup)
         self.base=Path(temp.name);self.repo=self.base/'repo';self.repo.mkdir()
@@ -32,6 +32,48 @@ class ImageMetadataTests(unittest.TestCase):
             'provider':'TCGdex','source_id':self.row['key'],'source_url':self.row['source'],
             'card_metadata':metadata if metadata is not None else self.row['card_metadata'],
             'image_base64':'data:image/png;base64,'+base64.b64encode(self.png).decode()},trusted_auto=True)
+
+
+class ImageRotationTests(ImageFixture):
+    def test_filtered_pokemon_page_reaches_printed_card_then_wraps(self):
+        digital = {'id':'A1-001','image':'https://assets.tcgdex.net/ja/tcgp/A1/001'}
+        printed = {'id':'sv1s-001','name':'Fixture','image':self.row['url'].removesuffix('/high.webp')}
+        def batches(state, priority):
+            yield 0, 'pokemon|JP', state['pages'].get('pokemon|JP', 1), 'pokemon', 'JP'
+        with patch.object(auto, '_candidate_batches', batches), patch.object(
+                auto, 'fetch_json', side_effect=[[digital]*8, [printed], {'id':'sv1s-001','set':{'id':'sv1s'}}, []]
+        ) as fetch, patch.object(auto, 'fetch_binary', return_value=self.png) as download:
+            self.assertEqual(auto.collect_once(self.repo, sleeper=lambda _:None)['saved'], 0)
+            self.assertEqual(auto._state(self.store)['pages']['pokemon|JP'], 2)
+            self.assertEqual(auto.collect_once(self.repo, sleeper=lambda _:None)['saved'], 1)
+            self.assertIn('page=2', fetch.call_args_list[1].args[0])
+            download.assert_called_once_with(self.row['url'])
+            auto.collect_once(self.repo, sleeper=lambda _:None)
+            self.assertEqual(auto._state(self.store)['pages']['pokemon|JP'], 1)
+
+    def test_exhausted_request_budget_keeps_next_source_for_next_cycle(self):
+        sources = {('pokemon',region):'TCGdex' for region in ('JP','US')}
+        def listing(url):
+            auto._BUDGET_CONTEXT.current.reserve_request('TCGdex')
+            return []
+        with patch.object(auto, 'SUPPORTED', sources), patch.object(auto.policy, 'RUN_REQUESTS', 1), \
+                patch.object(auto, 'fetch_json', side_effect=listing):
+            result = auto.collect_once(self.repo, sleeper=lambda _:None)
+        self.assertTrue(result['deferred'])
+        self.assertEqual(auto._state(self.store)['next_source_index'], 1)
+
+    def test_broken_http_response_does_not_abort_later_sources(self):
+        from http.client import IncompleteRead
+        with patch.object(auto, 'SUPPORTED', {('pokemon','JP'):'TCGdex', ('pokemon','US'):'TCGdex'}), \
+                patch.object(auto.urllib.request, 'build_opener') as opener, patch.object(auto.policy, 'REQUEST_SPACING', 0):
+            opener.return_value.open.side_effect = IncompleteRead(b'abc')
+            result = auto.collect_once(self.repo, sleeper=lambda _:None)
+        self.assertEqual(result['errors'], 2)
+        self.assertEqual(result['budget']['requests_last_24h'], 2)
+        self.assertEqual(result['budget']['bytes_last_24h'], 6)
+
+
+class ImageMetadataTests(ImageFixture):
     def test_detail_request_uses_exact_locale_and_card_id(self):
         with patch.object(auto,'fetch_json',return_value={'id':'sv1s-001','localId':'001',
                 'set':{'id':'sv1s','name':'Fixture Set'},'rarity':'Rare','category':'Pokemon'}) as fetch:

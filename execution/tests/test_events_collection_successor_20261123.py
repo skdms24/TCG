@@ -161,6 +161,21 @@ class EventsCollectionSuccessorTests(unittest.TestCase):
                     self.run_proof(name)
 
 
+    def test_category_copy_witness_never_accepts_another_checkout_or_dirty_test(self):
+        from execution import event_category_copy_successor_20261206 as copy_proof
+        name = "update_promo_events.py"
+        previous = copy_proof.regular(copy_proof.BASE, name)[0]
+        self.assertTrue(copy_proof.validate_category_copy(copy_proof.ROOT, name, previous)[0])
+        for location, before in ((copy_proof.ROOT.parent, previous), (copy_proof.ROOT, previous+b'x')):
+            with self.subTest(location=location), self.assertRaises(AssertionError):
+                copy_proof.validate_category_copy(location, name, before)
+        original = Path.read_bytes
+        with patch.object(Path, "read_bytes", lambda p: original(p)+b'x'
+                          if p==copy_proof.ROOT/copy_proof.ADDED_TEST else original(p)):
+            with self.assertRaises(AssertionError):
+                copy_proof.validate_category_copy(copy_proof.ROOT, name, previous)
+
+
 def load_tests(loader, tests, pattern):
     # The existing root test_grading_self_learning loader already loads this
     # module. Keep the new regression in that exact CI route, not a new shard.
@@ -168,4 +183,6 @@ def load_tests(loader, tests, pattern):
         "execution.tests.test_event_repartition_recovery_20261202"))
     tests.addTests(loader.loadTestsFromName(
         "execution.tests.test_registry_validation_scope_20261202"))
+    tests.addTests(loader.loadTestsFromName(
+        "execution.tests.test_event_category_copy_20261206"))
     return tests

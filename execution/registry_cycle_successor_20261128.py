@@ -12,7 +12,11 @@ AUX_EXPECTED=json.loads(r'''{"baseline_commit":"f3050d991eb3d358200dac7473f344ae
 # Two immutable, narrowly scoped transitions; do not change the older review pins.
 SCOPE_EXPECTED=json.loads(r'''{"baseline_commit":"6c4a24cdfab94254aa26cd2d3c81847f978f1c74","candidate_commit":"4f4d4dd0c4952f5a15cdcfcdc16589a797be119f","baseline":{"auto_update_all.py":{"blob":"a266f6549d3ca0934fca39a44203d025c6c14bbc","sha256":"5683b6da1a59213a1aba83ab8a3f426ea32caed783264d0c97aaa8a87449be9b","bytes":80263},"update_promo_events.py":{"blob":"1b290b3852988659d0caf09d36c4f4945ef0d33d","sha256":"bd6ee6dfdb415b23c51e05be8aec10929768a50b333f6cac408b26b8845b2e68","bytes":78689},"update_purchase_sources.py":{"blob":"d0735836abd00e55d31f1b2e2de804f1acf06f33","sha256":"0052e38b22da417811a1d5391c9ccf9449c58509528f264587b53813c831ce22","bytes":37289},"integrity_manifest.json":{"blob":"ea6f91d58fff827a6ac4927605bb367910d1d10e","sha256":"9a156ffc85264557dc0624d40dc2c0e12130200a07063f3f7888bc19a430f5f0","bytes":326765}},"files":{"auto_update_all.py":{"blob":"fc3dd17f34d407b97b2277887e2932182ea71217","sha256":"37ba9bf09fadb79553edd822328b86ce5a30a8151672fe0d6afe3f362ab1cae3","bytes":80451},"update_promo_events.py":{"blob":"70665d8c93adfa65f1fc28b24051561755e024be","sha256":"1b84c3ee2aa16d8fbb9b2e07c7d779da01ae99582c9404b5c6a6119dc3894ed4","bytes":79745},"update_purchase_sources.py":{"blob":"cb6f423528f449dfc704eebea4e0f8b3df6c5282","sha256":"8538ee95280bb8b376bb14187103ce9a2d78ab480e1130bc0c383d7153584f0f","bytes":37589},"execution/tests/test_registry_validation_scope_20261202.py":{"blob":"aba6fb5f4b8b8af68804b49ba471dcf67651473c","sha256":"845135553ea90055fc11da3f251bc9f56c0b760ab89abac353ea9e5297797d5a","bytes":5106},"integrity_manifest.json":{"blob":"a40b1d400f2e564c36268e73a6806663b55bdfff","sha256":"41ce818dcad795a658e5906f1069e6b4bb4042e3ccb5f792a89f785f1dbcdd0e","bytes":326944}}}''')
 DIAGNOSTIC_EXPECTED=json.loads(r'''{"baseline_commit":"4f4d4dd0c4952f5a15cdcfcdc16589a797be119f","candidate_commit":"bbe659ed6a8051af0a68d9eaa0ade01d8d910563","baseline":{"auto_update_all.py":{"blob":"fc3dd17f34d407b97b2277887e2932182ea71217","sha256":"37ba9bf09fadb79553edd822328b86ce5a30a8151672fe0d6afe3f362ab1cae3","bytes":80451},"static_data_publish_gate.py":{"blob":"e895b62f42786237759e2bb20adfd483f245064f","sha256":"2530eaabdcb2b6530ee63e155a5b95653ec37f9e6a86781b94091b6cced8f2c1","bytes":16097},"execution/tests/test_registry_validation_scope_20261202.py":{"blob":"aba6fb5f4b8b8af68804b49ba471dcf67651473c","sha256":"845135553ea90055fc11da3f251bc9f56c0b760ab89abac353ea9e5297797d5a","bytes":5106},"integrity_manifest.json":{"blob":"a40b1d400f2e564c36268e73a6806663b55bdfff","sha256":"41ce818dcad795a658e5906f1069e6b4bb4042e3ccb5f792a89f785f1dbcdd0e","bytes":326944}},"files":{"auto_update_all.py":{"blob":"eb8c20a66f19c4c6188603383ba2c9b8ffc60e47","sha256":"b8159ab1b6bdb671a0716a6edd81dd4682e9d7d8979685ad48a5c274625f42dc","bytes":80555},"static_data_publish_gate.py":{"blob":"95846e8ffe9226dc9d8fabc942446fe5c0de3772","sha256":"966fa7b9f6dd078eb3ff7a1b65e8ca06e03c93f9f32b84882dbe852b209ab55f","bytes":16411},"execution/tests/test_registry_validation_scope_20261202.py":{"blob":"30bda49dc8432d5ed0d451fe340c5b310af9c47f","sha256":"13632bd0148c0982ea602966d33760e4666410a65d43862a8eb77caa56ba5c0d","bytes":7118},"integrity_manifest.json":{"blob":"dfbe266e5dcc90f2751a1590b7b20f34db679c5e","sha256":"12ecdf8b2af4b913f0df296ec3646bacbed55ea4907f24bab191130186978c61","bytes":326944}}}''')
-SCOPE_LIVE_PINS={**SCOPE_EXPECTED['files'], **DIAGNOSTIC_EXPECTED['files']}
+# Exact venue-filter descendant. The two earlier registry pins stay unchanged.
+VENUE_EXPECTED=json.loads(r'''{"baseline_commit":"ff0fb88ab486e4f878159f3a91865aff3818deca","candidate_commit":"918d12e9ab4185aa8abe79939c81d8c0119a0759","baseline":{"update_promo_events.py":{"blob":"70665d8c93adfa65f1fc28b24051561755e024be","sha256":"1b84c3ee2aa16d8fbb9b2e07c7d779da01ae99582c9404b5c6a6119dc3894ed4","bytes":79745},"integrity_manifest.json":{"blob":"fdbb395a9c1f88adaf469a7b6608eaf973356c71","sha256":"f810a677f8f785a8962fbc06aeb5e63dc14b62a05d8a822a837e430998a133d0","bytes":329362}},"files":{"update_promo_events.py":{"blob":"03fd2427726d6b20d125b3ebe5565542b0189bc9","sha256":"6a3de15744c330788604abc34f729a9f4fa245e38da5a6560d7608b565ed5a7d","bytes":80149},"execution/tests/test_promo_event_venue_20261206.py":{"blob":"b6b6a0d8db3083502dfa270be28cdde2d94f4d80","sha256":"995bd71ee3b317cd8534774290352f401fb7a1144a5781a34dddc77221051d05","bytes":4141},"integrity_manifest.json":{"blob":"23ed0104e65efcc3b4f7b8da0e1ad9924b61ebba","sha256":"0cfff370e33cc1e294e3c02d2b74782c184d7abd3a39c861a7f8c538cd38a174","bytes":329533}}}''')
+VENUE_LIVE_PINS={path:pin for path,pin in VENUE_EXPECTED['files'].items()
+                 if path!='integrity_manifest.json'}
+SCOPE_LIVE_PINS={**SCOPE_EXPECTED['files'], **DIAGNOSTIC_EXPECTED['files'], **VENUE_LIVE_PINS}
 # Exact publication pagination successor; preserve the earlier AUX workflow pin.
 PUBLISH_CHECK_EXPECTED=json.loads(r'''{"baseline_commit":"d6e1700b2150abb3d657abde8c0dc7472c30a6a6","candidate_commit":"f47a250efc15eabfb9af326469d621fcd63bf376","baseline":{".github/workflows/grading-company-watch.yml":{"blob":"a2fb33cc7c02cc8df4ef3dc638fc26bca1131fed","sha256":"4ff015d1bba90958a3a9f2b5e7f38bdcf03924bf6457a52ac74a6a8d3c8ce5ef","bytes":14842},".github/workflows/tcg-static-data-refresh.yml":{"blob":"7301732d618f736f0ccdb59434d9b82f5864ab21","sha256":"cc405d93e55e1343f951e8fd208d0afd4301b307c20cc87a389416e077a6551f","bytes":24867},"scripts/publish_candidate_pr.sh":{"blob":"15c7290e3ed942eece53fc4e31feb6b6804ee0ca","sha256":"eed93ba71d8c553c75490f94ed88dcc50d2fa5693db7dc9f3352f3b380b4f585","bytes":5036},"test_workflow_publish_safety_v363.py":{"blob":"34a4b22efb9b4e120b95e663754c70fbe3605ebc","sha256":"4bfc423ad835de49fbd8b34b389b8920ade58f55e0d42befbbda381c22b9b86e","bytes":5810},"integrity_manifest.json":{"blob":"abf11153958461c13ed0e7f3728f9ed6827c2f76","sha256":"5be1ccbca98ee935df78a74849d9d39a4f50f839835dacf78c09f240f7814d7c","bytes":326945}},"files":{".github/workflows/grading-company-watch.yml":{"blob":"ef31223c493f6ece27f6e6b2125c7213368cbae1","sha256":"3e3d913f424e3fc58a7a3c3d03d7c5aeaf84ceffbfe44a0dfc5e6b445a0c5369","bytes":14647},".github/workflows/tcg-static-data-refresh.yml":{"blob":"611f209cd1743cafd6723e673d46b694eaad49ea","sha256":"2786fa97d29ed05f723078fc01707b943438835d90d30581d5a85760ee0f1b7e","bytes":24672},"scripts/publish_candidate_pr.sh":{"blob":"c4dc72a514b88b5d4379a00d275ea02258a0a53a","sha256":"6aaa8fedfa40845943f829324cdae505a0b6558220668b755bb1a9fd248f01d1","bytes":4817},"test_workflow_publish_safety_v363.py":{"blob":"46ecddc2bbe9a4a4447bcc1a02ce69de317c4c7b","sha256":"6e930a78f137d10e44e7f41d17766c4fce9b2a59b7e79844f64556084fd1a342","bytes":8146},"scripts/candidate_check_runs.sh":{"blob":"631bf0761d77b29c221508f2a5807ad4d20015b8","sha256":"0fbae2213ab2b563f6f9eac76ebfef46a4a1c9971e3633e38d8814aec77f8487","bytes":1307},"integrity_manifest.json":{"blob":"c4185aedf6812018ca10214e71af75ac4150079c","sha256":"57df90a5f65827c9568f151afe5f37bacd1d6e350ca5005b2f6bf799024b183f","bytes":327097}}}''')
 PUBLISH_CHECK_INTEGRATION=json.loads(r'''{"base":"e8bebc6b9d00eaec377dedb892bbe7be470d9c13","commit":"a69898bfd72a5bfb7f6050a21ae2ed76817156cd","base_manifest":{"blob":"caf5e7de1070127d7585f94e54e3519c3ca689d7","sha256":"c1160bae62eb873ce9bc2aa8d4a709b17544398e0de0a1b267047babaec5102d","bytes":326946},"manifest":{"blob":"8a6e4c8254e94ef929fa7c25296f6a118a277c2b","sha256":"f1cb2f0785afb0ac0a507911d036b1978d02ed92144c1fa62f38509416c1c50e","bytes":327098}}''')
@@ -52,11 +56,24 @@ def scope_successor_evidence(root, reader, pinning, name, previous_pin, previous
                 before['files'][path]={'bytes':pin['bytes'],'sha256':pin['sha256']}
         assert before==json.loads(rows['integrity_manifest.json']), 'scope manifest delta'
         combined.update(rows)
+    venue=VENUE_EXPECTED
+    venue_base,venue_candidate=venue['baseline_commit'],venue['candidate_commit']
+    promo='update_promo_events.py'
+    reader('merge-base','--is-ancestor',DIAGNOSTIC_EXPECTED['candidate_commit'],venue_base)
+    reader('merge-base','--is-ancestor',venue_candidate,'HEAD')
+    assert venue['baseline'][promo]==SCOPE_EXPECTED['files'][promo],promo
+    assert pinning(venue_base,promo,venue['baseline'][promo])==combined[promo],promo
+    venue_files=immutable_source_evidence(root,venue,reader,pinning)
+    venue_manifest=json.loads(venue_files['integrity_manifest.json'])['files']
+    for path,pin in VENUE_LIVE_PINS.items():
+        assert venue_manifest[path]=={'bytes':pin['bytes'],'sha256':pin['sha256']},path
+        combined[path]=venue_files[path]
     manifest_path=root/'integrity_manifest.json'
     assert manifest_path.is_file() and not manifest_path.is_symlink()
     raw=read_live(manifest_path)
     assert raw==reader('show','HEAD:integrity_manifest.json')
     current_manifest=json.loads(raw)['files']
+    live_pins=dict(SCOPE_LIVE_PINS)
     for path,pin in SCOPE_LIVE_PINS.items():
         if path=='integrity_manifest.json': continue
         target=root/path
@@ -64,9 +81,27 @@ def scope_successor_evidence(root, reader, pinning, name, previous_pin, previous
         for part in (target,*target.parents):
             assert not part.is_symlink(),path
             if part==root: break
-        assert read_live(target)==combined[path]==pinning('HEAD',path,pin),path
+        live=read_live(target)
+        if path==promo and live!=combined[path]:
+            from execution.event_category_copy_successor_20261206 import validate_category_copy
+            approved,pin=validate_category_copy(root,path,combined[path])
+            assert live==approved==pinning('HEAD',path,pin),path
+            combined[path],live_pins[path]=approved,pin
+        elif path=='auto_update_all.py' and live!=combined[path]:
+            # Verify the historical executor, then the precise child HTTP budget change.
+            base='3b62146623549b5b1fdc48c33a87aa0e7cd44006'
+            candidate='4cbf57d7426fdd8ff01c60065f583b25399cd381'
+            assert reader('rev-list','--parents','-n','1',candidate).decode().split()==[candidate,base]
+            reader('merge-base','--is-ancestor',candidate,'HEAD')
+            assert pinning(base,path,pin)==combined[path],path
+            pin={'blob': 'a9fccf6ac9e3110394ed24e82500050e36b47f1e', 'bytes': 80798, 'sha256': 'fdd64551b879f12eaea0527dcbad8760b820a3d7a3039c9744905c556309ed02'}
+            approved=pinning(candidate,path,pin)
+            assert live==approved==pinning('HEAD',path,pin),path
+            combined[path],live_pins[path]=approved,pin
+        else:
+            assert live==combined[path]==pinning('HEAD',path,pin),path
         assert current_manifest[path]=={'bytes':pin['bytes'],'sha256':pin['sha256']},path
-    return combined[name],SCOPE_LIVE_PINS[name]
+    return combined[name],live_pins[name]
 
 
 def git(*args): return read(ROOT,*args)

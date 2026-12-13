@@ -21,10 +21,12 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
-MAX_RECORDS = 2500
-MAX_TOTAL_BYTES = 500 * 1024 * 1024
+MAX_RECORDS = 3500
+MAX_TOTAL_BYTES = 1024 * 1024 * 1024
 MAX_JSON_BYTES = 7_500_000
-MAX_INDEX_BYTES = 1_200_000
+# Include provenance, card metadata and lossless encoding details in the
+# aggregate budget. The original 480 bytes per image did not cover these.
+MAX_INDEX_BYTES = MAX_RECORDS * 4096
 ROOT_NAME = 'TCG_Card_Images'
 ID_PATTERN = re.compile(r'^[0-9a-f]{32}$')
 SHA_PATTERN = re.compile(r'^[0-9a-f]{64}$')
@@ -35,6 +37,10 @@ CARD_METADATA_LIMITS = {'card_code':90,'set_code':40,'card_number':30,'set_name'
                         'variant':80,'condition':60,'generation':40}
 KINDS = frozenset({'CARD', 'BOX', 'PACK', 'COLLECTION', 'PROMO', 'OTHER', 'ACCESSORY', 'BUNDLE', 'DECK'})
 LOCK = threading.RLock()
+
+
+class LibraryFull(ValueError):
+    """A shared storage limit that another provider cannot resolve."""
 
 
 def storage_root():
@@ -95,7 +101,7 @@ def _load(root):
 def _save_index(root, payload):
     content = (json.dumps(payload, ensure_ascii=False, separators=(',', ':')) + '\n').encode('utf-8')
     if len(content) > MAX_INDEX_BYTES:
-        raise ValueError('보관함 목록 용량 제한 초과 · 기존 자료 보존')
+        raise LibraryFull('보관함 목록 용량 제한 초과 · 기존 자료 보존')
     _atomic_write(root / 'index.json', content)
 
 
@@ -203,8 +209,7 @@ def save_image(repo_root, incoming, *, trusted_auto=False):
         payload = _load(root)
         rows = payload['items']
         if len(rows) >= MAX_RECORDS:
-            raise ValueError('등록 이미지가 최대 2500장입니다.')
-        current_files = {(_image_filename(row)) for row in rows}
+            raise LibraryFull(f'등록 이미지가 최대 {MAX_RECORDS}장입니다.')
         file_sizes = {}
         for row in rows:
             filename = _image_filename(row)
@@ -217,7 +222,7 @@ def save_image(repo_root, incoming, *, trusted_auto=False):
         if target.is_symlink():
             raise ValueError('파일 경로가 안전하지 않습니다.')
         if not target.exists() and total_bytes + len(data) > MAX_TOTAL_BYTES:
-            raise ValueError('보관함 용량 제한 500MB 초과')
+            raise LibraryFull('보관함 용량 제한 1GiB 초과')
         wrote_file = False
         if not target.exists():
             _atomic_write(target, data)

@@ -38,6 +38,10 @@ def validate_v1003_sync():
     assert p["requires_exact_watched_path_match"] is True and p["post_merge_coverage_allowed"] is True
     from execution.workspace_sync_scope_v1018 import reviewed_workspace_scope_v1018
     post=watched(c,CANDIDATE,"HEAD")
+    if "tablet_image_library_v1.js" in post:
+        from execution.photo_snapshot_successor_20261206 import validate_photo_snapshot
+        assert validate_photo_snapshot(source=CANDIDATE)
+        post = [path for path in post if path != "tablet_image_library_v1.js"]
     if "update_promo_events.py" in post:
         from execution.events_collection_successor_20261123 import EXPECTED as events_proof, validate_events_collection_successor
         event_path = "update_promo_events.py"

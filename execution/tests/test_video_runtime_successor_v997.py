@@ -78,6 +78,10 @@ def validate_v997_runtime(name, prior_digest=None):
                 from execution.hot_evidence_successor_v1019 import validate_hot_evidence_v1019
                 assert validate_hot_evidence_v1019(path, prior_digest=row["candidate_sha256"])
                 continue
+            if path == "tablet_image_library_v1.js":
+                from execution.photo_snapshot_successor_20261206 import validate_photo_snapshot
+                assert validate_photo_snapshot(prior_digest=row["candidate_sha256"])
+                continue
             assert path == "index.html", path
             from execution.tests.test_video_verifier_successor_v999 import validate_v999_index
             assert validate_v999_index(prior_digest=row["candidate_sha256"]), path

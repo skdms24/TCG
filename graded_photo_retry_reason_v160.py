@@ -24,7 +24,11 @@ def _text(row: dict[str, Any], *keys: str) -> str:
 def _label_reason_codes(row: dict[str, Any]) -> list[tuple[str, str]]:
     codes: list[tuple[str, str]] = []
     probe_status = str(row.get("image_probe_status") or "").strip().lower()
-    quarantine_text = " ".join(str(value or "") for value in (row.get("quarantine_reasons") or [])).lower()
+    reasons = row.get("quarantine_reasons")
+    if isinstance(reasons, list):
+        quarantine_text = " ".join(value for value in reasons if isinstance(value, str)).lower()
+    else:
+        quarantine_text = reasons.lower() if isinstance(reasons, str) else ""
     network_text = (
         _text(
             row,
@@ -65,8 +69,9 @@ def _label_reason_codes(row: dict[str, Any]) -> list[tuple[str, str]]:
     if not str(row.get("ocr_label_text") or "").strip():
         codes.append(("ocr_unreadable", "OCR 판독 부족"))
 
-    conflicts = [str(value) for value in (row.get("evidence_conflicts") or []) if value]
-    if conflicts:
+    conflicts = row.get("evidence_conflicts")
+    has_conflict = any(conflicts) if isinstance(conflicts, list) else bool(conflicts)
+    if has_conflict:
         codes.append(("evidence_conflict", "등급사·인증번호·등급 정보 불일치"))
 
     if row.get("official_result") is not True:

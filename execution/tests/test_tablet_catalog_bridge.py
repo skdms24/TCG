@@ -79,6 +79,36 @@ class CatalogBridgeTests(unittest.TestCase):
             self.assertEqual(r['summary']['auto_linked'],0)
             self.assertEqual(r['gap_queue'][0]['reason'],'SOURCE_RECHECK_REQUIRED')
 
+    def test_photo_diagnostics_distinguish_missing_identifier_source_and_duplicate(self):
+        self.image()
+        self.image(name='No product identifier')
+        self.image(name='Alternative OP-01')
+        self.seed()
+        result=bridge.analyze(self.repo)
+        outcomes=result['summary']['photo_link_outcomes']
+        self.assertEqual(outcomes,{'DUPLICATE_LOCAL_IDENTIFIER':2,'MISSING_IDENTIFIER':1})
+        self.assertEqual(sum(outcomes.values()),result['summary']['local_files_present'])
+        self.assertEqual(result['summary']['auto_linked'],0)
+        self.assertTrue(all(type(n) is int for n in outcomes.values()))
+        library.delete_image(next(x['id'] for x in library.list_images()['items']
+                                  if x['name']=='Alternative OP-01'))
+        self.seed([self.source(link_status='HTTP 403')])
+        outcomes=bridge.analyze(self.repo)['summary']['photo_link_outcomes']
+        self.assertEqual(outcomes,{'MISSING_IDENTIFIER':1,'SOURCE_RECHECK_REQUIRED':1})
+
+    def test_photo_outcome_counts_are_not_limited_by_visible_gap_queue(self):
+        self.image(); self.image(name='Unlinked OP-02'); self.image(name='No identifier')
+        self.seed()
+        with patch.object(engine,'MAX_GAPS',1):
+            result=bridge.analyze(self.repo)
+        self.assertTrue(result['summary']['queue_truncated'])
+        self.assertEqual(result['summary']['photo_link_outcomes'],
+                         {'LINKED':1,'MISSING_IDENTIFIER':1,'NO_EXACT_IDENTIFIER_MATCH':1})
+        self.assertEqual(result['summary']['auto_linked'],1)
+        (self.repo/'releases.json').write_text('broken')
+        outcomes=bridge.analyze(self.repo)['summary']['photo_link_outcomes']
+        self.assertEqual(outcomes,{'DATASET_INCOMPLETE':3})
+
     def test_missing_photos_and_metadata_are_queued_in_both_directions(self):
         self.image(name='Unlinked OP-02');self.seed();r=reflect.read_live(self.repo)
         self.assertEqual({x['direction'] for x in r['gap_queue']},{'IMAGE_NEEDS_METADATA','CATALOG_NEEDS_IMAGE'})

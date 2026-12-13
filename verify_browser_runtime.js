@@ -85,7 +85,7 @@ const context = vm.createContext({
   LEARNING_PRICE_DATA: {},
   popularityMarketEntries: {},
   popularityMarketKeys: new Set(),
-  marketWatchEntries: {},
+  marketWatchEntries: new Map(),
   gradedPriceProfiles: {},
   gradingCostDefaults: {},
   gameKorean: { "Pokémon": "포켓몬 카드" },
@@ -124,9 +124,10 @@ function loadAsyncBlock(name) {
 }
 
 async function main() {
-  for (const name of ["loadCardImage", "load", "v6Load", "v7Image", "v30Load", "cardInputFile", "escapeDisplayText", "infoGameKey", "safeStoredJson", "safeVisionFeatures", "validCompanyActual", "safeExternalUrl", "trustedPromoOfficialUrl", "localDateOnly", "addLocalDays", "promoLifecycle", "renderHistory", "v11Get", "v11Correction", "v17get", "foreignKrw", "clearFxConversionDisplay", "clearExpiredFx", "scheduleFxExpiry", "finiteMoney", "normalizeGradePrices"]) {
+  for (const name of ["loadCardImage", "load", "v6Load", "v7Image", "v30Load", "cardInputFile", "escapeDisplayText", "infoGameKey", "safeStoredJson", "safeVisionFeatures", "validCompanyActual", "safeExternalUrl", "trustedPromoOfficialUrl", "localDateOnly", "addLocalDays", "promoLifecycle", "renderHistory", "v11Get", "v11Correction", "v17get", "clearFxConversionDisplay", "clearExpiredFx", "scheduleFxExpiry", "finiteMoney", "normalizeGradePrices"]) {
     loadOneLine(name);
   }
+  for (const name of ["foreignKrw", "parseMarketQuote", "convertMarketQuote", "groupTradeWatches"]) loadBlock(name);
   loadBlock("safeGradeRows");
   loadBlock("v20render");
   loadBlock("v20LearningHtml");

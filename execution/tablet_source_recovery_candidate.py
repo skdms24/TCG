@@ -6,7 +6,7 @@ last-good state. This is a review contract, not a supervisor or state writer.
 from datetime import datetime, timedelta
 from math import isfinite
 
-from tablet_autonomous_evolution_v382 import DRIFT_HIGH, DRIFT_MEDIUM
+from tablet_autonomous_evolution_v382 import DRIFT_HIGH, DRIFT_MEDIUM, load_state
 
 MIN_INTERVAL = timedelta(minutes=30)
 MAX_INTERVAL = timedelta(hours=6)
@@ -36,6 +36,13 @@ def _dimensions(kpis):
     return scores if all(value is not None for value in scores.values()) else None
 
 
+def _consistent(dimensions, previous, drift):
+    components = _obj(drift.get("components"))
+    return all(_score(components.get(key)) == round(abs(dimensions[key] - previous[key]), 6)
+               for key in ("source_health", "neural_consensus", "market_coverage",
+                           "market_freshness", "resource_headroom"))
+
+
 def _source_sample(report, baseline, baseline_dimensions):
     report = _obj(report)
     upstream = _obj(report.get("autonomous_decision"))
@@ -61,6 +68,7 @@ def _source_sample(report, baseline, baseline_dimensions):
         or reliability.get("quarantine_recommended") is not False
         or scheduler.get("resource_state") != "NORMAL"
         or dimensions is None
+        or not _consistent(dimensions, baseline_dimensions, drift)
     ):
         return None
     source = dimensions["source_health"]
@@ -94,7 +102,7 @@ def stage_candidate(baseline, first, second, *, first_at, second_at):
     """
     result = {"status": "OBSERVATION_HOLD", "allow_execution": False,
               "allow_state_write": False, "recovery_recipe": None}
-    if not isinstance(first_at, datetime) or not isinstance(second_at, datetime):
+    if first is second or not isinstance(first_at, datetime) or not isinstance(second_at, datetime):
         return result
     if first_at.utcoffset() is None or second_at.utcoffset() is None or not (
         MIN_INTERVAL <= second_at - first_at <= MAX_INTERVAL
@@ -111,3 +119,40 @@ def stage_candidate(baseline, first, second, *, first_at, second_at):
             "recovery_recipe": RECOVERY_RECIPE, "proposed_source_health": min(sources),
             "previous_source_health": dimensions["source_health"],
             "observed_at": [first_at.isoformat(), second_at.isoformat()]}
+
+
+def recheck():
+    """Compare one fresh, non-persisting controller preview with local V382 state."""
+    from tablet_autonomous_evolution_v400 import run_cycle
+
+    hold = {"status": "BASELINE_UNAVAILABLE", "allow_execution": False,
+            "allow_state_write": False}
+    before = load_state()
+    if before.get("status") != "loaded" or before.get("corruption_hold") is not False:
+        return hold
+    baseline = before["state"]
+    previous = _dimensions(baseline.get("last_kpis"))
+    if previous is None:
+        return hold
+    report = run_cycle(execute=False, apply_capabilities=False, train_meta=False,
+                       apply_skills=False, persist_outputs=False)
+    if load_state() != before:
+        return {**hold, "status": "BASELINE_CHANGED"}
+    current = _dimensions(report.get("v382_kpis"))
+    state = _obj(report.get("v382_state"))
+    if (report.get("v400_status") != "PLAN_ONLY" or current is None
+            or state.get("load_status") != "loaded" or state.get("corruption_hold") is not False
+            or _obj(state.get("write")).get("written") is not False
+            or not _consistent(current, previous, _obj(report.get("v382_drift")))):
+        return {**hold, "status": "INCONSISTENT_PREVIEW"}
+    eligible = (baseline.get("quarantines") == {}
+                and _source_sample(report, baseline, previous) is not None)
+    return {**hold, "status": "SINGLE_OBSERVATION_ONLY" if eligible else "OBSERVATION_HOLD",
+            "signed_source_change": round(current["source_health"] - previous["source_health"], 6),
+            "source_health": current["source_health"], "baseline_source_health": previous["source_health"],
+            "recovery_selected": _obj(report.get("v382_autonomous_gate")).get("recovery_action") is True}
+
+
+if __name__ == "__main__":
+    import json
+    print(json.dumps(recheck(), allow_nan=False))

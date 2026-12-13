@@ -18,12 +18,13 @@ class CountryNavigationTests(unittest.TestCase):
         self.assertIn('data-box-tab="ALL"',source)
         self.assertIn("let activeTab='ALL';",source)
         fn=source[source.index('function passesTab('):source.index('function applyTabFilter(')]
-        self.run_js("let activeTab='ALL';const uniqueKey=(c,n)=>c+'|'+n;const releaseState=r=>r.status;\n"+fn+"""
-const rows=['UNKNOWN','RELEASED','UPCOMING'].map(status=>({country:'KR',name:status,status}));
+        key=source[source.index('function boxEvidenceKey('):source.index('function marketTradingSet(')]
+        self.run_js("let activeTab='ALL';const releaseState=r=>r.status;\n"+key+fn+"""
+const rows=['UNKNOWN','RELEASED','UPCOMING'].map(status=>({country:'KR',name:status,game:'Pokémon',status}));
 assert.deepEqual(rows.map(r=>passesTab(r,new Set())),[true,true,true]);
 activeTab='RELEASED';assert.deepEqual(rows.map(r=>passesTab(r,new Set())),[false,true,false]);
 activeTab='UPCOMING';assert.deepEqual(rows.map(r=>passesTab(r,new Set())),[false,false,true]);
-activeTab='TRADING';assert.deepEqual(rows.map(r=>passesTab(r,new Set(['KR|UNKNOWN']))),[true,false,false]);
+activeTab='TRADING';assert.deepEqual(rows.map(r=>passesTab(r,new Set([JSON.stringify(['KR','unknown','Pokémon'])]))),[true,false,false]);
 """)
 
     def test_combined_chinese_button_preserves_exact_editions(self):

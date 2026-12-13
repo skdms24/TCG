@@ -17,6 +17,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
+from http.client import HTTPException, IncompleteRead
 from pathlib import Path
 
 import tablet_image_library_v1 as library
@@ -121,13 +122,18 @@ def fetch_binary(url, limit=library.MAX_IMAGE_BYTES):
                 received += len(chunk)
                 if received > allowance:
                     raise ProviderError('다운로드 크기 제한 초과')
+            if declared and received != int(declared):
+                raise ProviderError('출처 응답 일부 누락')
             return b''.join(chunks)
     except urllib.error.HTTPError as ex:
         if ex.code in (403, 429):
             budget.block(budget.provider, ex.code, ex.headers.get('Retry-After') if ex.headers else None)
         ex.close()
         raise ProviderError(f'출처 HTTP {ex.code}') from ex
-    except (urllib.error.URLError, TimeoutError, OSError) as ex:
+    except IncompleteRead as ex:
+        received += len(ex.partial)
+        raise ProviderError('출처 응답 일부 누락') from ex
+    except (urllib.error.URLError, TimeoutError, OSError, HTTPException) as ex:
         raise ProviderError('출처 연결 실패') from ex
     finally:
         budget.add_bytes(entry, min(received, allowance))
@@ -222,13 +228,20 @@ def _valid_id(value):
             and '..' not in value and '%2f' not in value.lower() and '%2e' not in value.lower())
 
 
+class _PokemonPage(list):
+    """Keep list callers compatible while distinguishing filtered pages from EOF."""
+    def __init__(self, next_page):
+        super().__init__()
+        self.next_page = next_page
+
+
 def candidates_pokemon(region, page):
     locale = POKEMON_LOCALES[region]
     url = f'https://api.tcgdex.net/v2/{locale}/cards?pagination%3Apage={page}&pagination%3AitemsPerPage=8'
     data = fetch_json(url)
     if not isinstance(data, list):
         raise ProviderError('TCGdex 목록 형식 오류')
-    result = []
+    result = _PokemonPage(page + 1 if data and page < 100000 else 1)
     for row in data[:8]:
         if not isinstance(row, dict) or not _valid_id(row.get('id')):
             continue
@@ -610,6 +623,10 @@ def _collect_once(repo, stop=None, sleeper=time.sleep):
             break
         if game not in known_games:
             continue
+        if not budget.has_run_capacity():
+            counts['deferred'] = True
+            counts['issues'].append('공통 수집 한도 도달 · 다음 출처부터 재개')
+            break
         # Save scheduling cursor before attempting: every source gets a turn.
         state['next_source_index']=(pos+1)%len(SUPPORTED)
         source = SUPPORTED[(game,region)]
@@ -636,7 +653,12 @@ def _collect_once(repo, stop=None, sleeper=time.sleep):
             else:
                 raise ProviderError('미연결 출처')
             # Persist source-specific cursor; no other region is silently substituted.
-            pending_page = next_page if game in ('onepiece','swu') else (1 if not rows else page+1)
+            if game in ('onepiece','swu'):
+                pending_page = next_page
+            elif isinstance(rows, _PokemonPage):
+                pending_page = rows.next_page
+            else:
+                pending_page = page + 1 if rows else 1
         except policy.Deferred as ex:
             counts['deferred'] = True
             counts['issues'].append(key + ': ' + str(ex))
@@ -719,12 +741,19 @@ def _collect_once(repo, stop=None, sleeper=time.sleep):
                 counts['deferred'] = True
                 counts['issues'].append(row['provider'] + ': ' + str(ex))
                 break
+            except library.LibraryFull as ex:
+                # All providers write to the same library. Resume here after relief.
+                state['next_source_index'] = pos
+                counts['storage_blocked'] = True
+                counts['deferred'] = True
+                counts['issues'].insert(0, str(ex))
+                completed_page = False
+                break
             except (ProviderError, ValueError, OSError, UnicodeError, TypeError) as ex:
                 counts['errors'] += 1; stats['errors'] += 1
                 counts['issues'].append(row['provider'] + ': ' + str(ex)[:100])
                 # Throttle errors rather than retrying 403/429.
-                if ('HTTP 429' in str(ex) or 'HTTP 403' in str(ex) or
-                        '최대 2500' in str(ex) or '500MB' in str(ex)):
+                if 'HTTP 429' in str(ex) or 'HTTP 403' in str(ex):
                     completed_page = False
                     break
         if completed_page:
@@ -732,7 +761,7 @@ def _collect_once(repo, stop=None, sleeper=time.sleep):
         with _LOCK:
             state['enabled'] = _state(root)['enabled']
             _save(root, state)
-        if stop.is_set():
+        if stop.is_set() or counts.get('storage_blocked'):
             break
     cycle=state.get('cross_cycle',0)
     state['cross_cycle']=(cycle if isinstance(cycle,int) and cycle>=0 else 0)%1_000_000+1
@@ -775,6 +804,8 @@ def _worker(repo):
         with _LOCK:
             _LIVE.update({k: result[k] for k in ('scanned','saved','skipped','errors')})
             _LIVE['message'] = '중지됨' if result['stopped'] else '예산/출처 대기 · 기존 사진 보존' if result['deferred'] else '수집 종료'
+            if result.get('storage_blocked'):
+                _LIVE['message'] = '보관함 용량 한도 도달 · 기존 사진 보존'
     except Exception as ex:
         with _LOCK:
             _LIVE['errors'] += 1

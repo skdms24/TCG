@@ -55,6 +55,9 @@ def check_source(contract):
     require(watched(contract,BASE,CANDIDATE)==sorted(PINS),'candidate watched scope')
     require(watched(contract,PREVIOUS,CANDIDATE)==[NAME],'unexpected V1034 transition')
     post=watched(contract,CANDIDATE,'HEAD')
+    from execution.photo_link_outcomes_successor_20261206 import reviewed_photo_paths
+    exact_photos = reviewed_photo_paths(post, source=CANDIDATE)
+    post = [path for path in post if path not in exact_photos]
     require(len(post)==len(set(post)), 'duplicate watched evidence')
     from execution.tablet_feature_review_successor_20261203 import reviewed_feature_paths
     exact_features = reviewed_feature_paths(post, source=CANDIDATE)
@@ -65,6 +68,8 @@ def check_source(contract):
     delegated = reviewed_tool_descendants(post, PINS, repo=ROOT, reader=git, current=live)
     from execution.events_collection_successor_20261123 import reviewed_promo_date_paths
     delegated |= reviewed_promo_date_paths(post, source=CANDIDATE, reader=git, current=live)
+    from execution.feature_fix_successor_20261205 import reviewed_fix_paths
+    delegated |= set(reviewed_fix_paths(post, source=CANDIDATE, reader=git))
     remaining = [name for name in post if name not in delegated]
     require(remaining in ([],[NAME]),'new watched change requires successor')
     for name,pin in PINS.items():

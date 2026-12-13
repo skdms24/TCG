@@ -79,6 +79,9 @@ def validate_v1034_sync():
     assert candidate['watched_paths'] == sorted(PINS) == watched(contract, BASE, CANDIDATE)
     from execution.retention_future_marker_successor_20261125 import NAME, validate_future_marker_successor
     post = watched(contract, CANDIDATE, 'HEAD')
+    from execution.photo_link_outcomes_successor_20261206 import reviewed_photo_paths
+    exact_photos = reviewed_photo_paths(post, source=CANDIDATE)
+    post = [path for path in post if path not in exact_photos]
     assert len(post) == len(set(post)), 'duplicate watched evidence'
     from execution.tablet_feature_review_successor_20261203 import reviewed_feature_paths
     exact_features = reviewed_feature_paths(post, source=CANDIDATE)
@@ -89,6 +92,8 @@ def validate_v1034_sync():
     delegated = reviewed_tool_descendants(post, PINS, repo=ROOT, reader=git, current=current_bytes)
     from execution.events_collection_successor_20261123 import reviewed_promo_date_paths
     delegated |= reviewed_promo_date_paths(post, source=CANDIDATE, reader=git, current=current_bytes)
+    from execution.feature_fix_successor_20261205 import reviewed_fix_paths
+    delegated |= set(reviewed_fix_paths(post, source=CANDIDATE, reader=git))
     remaining = [name for name in post if name not in delegated]
     assert remaining in ([], [NAME]), 'new watched changes require a successor'
     assert candidate['reviewed_sha256'] == {name: pin['sha256'] for name, pin in PINS.items()}

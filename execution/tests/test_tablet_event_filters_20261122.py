@@ -52,6 +52,19 @@ class EventFilterTests(unittest.TestCase):
         empty=render(self.data(),{'event_region':['US']},event_news)
         self.assertIn('선택 조건 0건',empty);self.assertNotIn('읽기 보류',empty)
         failed=render({}, {}, event_news);self.assertIn('읽기 보류',failed);self.assertNotIn('선택 조건 0건',failed)
+    def test_known_empty_official_filters_preserve_selection(self):
+        for key,value in (('category','movie'),('category','streaming'),
+                          ('category','collaboration'),('status','UPCOMING')):
+            with self.subTest(key=key,value=value):
+                data={'ok':True,'rows':self.data()['rows'][1:2]}
+                options={'event_'+key:[value]}
+                page=render(data,options,event_news)
+                self.assertIn('선택 조건 0건',page)
+                self.assertEqual(Controls(page).selects['event_'+key],[value])
+                self.assertNotIn('필터 값이 올바르지 않습니다',page)
+        invalid=render({'ok':True,'rows':[]},{'event_category':['not-an-official-kind']},event_news)
+        self.assertIn('필터 값이 올바르지 않습니다',invalid)
+
     def test_selected_values_and_reset_are_real_get_forms(self):
         page=render(self.data(),{'event_region':['JP']},event_news);p=Controls(page)
         self.assertEqual(p.selects['event_region'],['JP'])

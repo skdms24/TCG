@@ -58,6 +58,18 @@ class FxEurReferenceV980Tests(unittest.TestCase):
     def test_bad_base_time_rejected(self):
         with self.assertRaises(ValueError):self.run_fx({'data':[EUR]},stamp='malformed')
 
+    def test_all_present_observation_fields_must_agree(self):
+        for stamp in ('2026-11-09T00:00:00Z', 'invalid'):
+            for payload in ([{**EUR, 'timestamp': stamp}],
+                            {'rates': {'EUR': .9}, 'date': EUR['date'], 'timestamp': stamp}):
+                with self.subTest(payload=payload), self.assertRaises(ValueError):
+                    self.run_fx(payload)
+        self.assertEqual(self.run_fx([{**EUR, 'timestamp': '2026-11-08T12:00:00Z',
+                                      'updated_at': '2026-11-08T21:00:00+09:00'}]), 1500)
+        with self.assertRaises(ValueError):
+            self.run_fx([{**EUR, 'timestamp': '2026-11-08T12:00:00Z',
+                          'updated_at': '2026-11-08T13:00:00Z'}])
+
     def test_no_io_or_mutation(self):
         d={'data':[dict(EUR)]}
         before=repr(d)

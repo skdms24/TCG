@@ -7,6 +7,9 @@ from pathlib import Path
 import time
 import threading
 import hashlib
+import ipaddress
+import os
+import stat
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
@@ -132,6 +135,49 @@ def send_html(handler, page):
     handler.end_headers();handler.wfile.write(content)
 
 
+_REMOTE_READ_PATHS = frozenset((
+    '/', '/index.html', '/tablet-unified', '/tablet_market_hub_v881.html',
+    '/tablet-features', '/tablet-events-all', '/api/local-card-images/catalog-links',
+))
+_REMOTE_DISPLAY_PREFIX = '/api/local-card-images/display/'
+
+
+def _approved_tailscale_read(handler):
+    """Opt-in exact peer addresses; do not extend the private library write guard."""
+    try:
+        if handler.command != 'GET':
+            return False
+        if not handler.path.startswith('/') or handler.path.startswith('//'):
+            return False
+        path = urlsplit(handler.path).path
+        if path not in _REMOTE_READ_PATHS and not path.startswith(_REMOTE_DISPLAY_PREFIX):
+            return False
+        peer = ipaddress.ip_address(handler.client_address[0])
+        network = ipaddress.ip_network('100.64.0.0/10')
+        if peer not in network:
+            return False
+        config = Path.home() / '.config' / 'tcg-grader' / 'tailscale-read-peers.txt'
+        fd = os.open(config, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, 'rb') as source:
+            info = os.fstat(source.fileno())
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                    or info.st_mode & 0o077 or info.st_size > 4096):
+                return False
+            raw = source.read(4097)
+        if len(raw) > 4096:
+            return False
+        allowed = set()
+        for line in raw.decode('ascii').splitlines():
+            if line.strip():
+                address = ipaddress.ip_address(line.strip())
+                if address not in network:
+                    return False
+                allowed.add(address)
+        return peer in allowed
+    except (AttributeError, OSError, TypeError, ValueError):
+        return False
+
+
 def make_handler(base):
     class UnifiedHandler(base):
         def json(self, data, status=200):
@@ -152,7 +198,7 @@ def make_handler(base):
             is_display = path.startswith(display_prefix)
             if path not in ('/tablet-unified', '/api/local-card-images/catalog-links', '/', '/index.html', '/tablet_market_hub_v881.html', '/tablet-features', '/tablet-events-all') and not is_display:
                 return super().do_GET()
-            if not library._local_request(self):
+            if not (library._local_request(self) or _approved_tailscale_read(self)):
                 return self.json({'ok': False, 'error': '기기 내부 접속 전용'}, 403)
             try:
                 if is_display:
