@@ -90,6 +90,34 @@ class DiagnosticTests(unittest.TestCase):
             self.data['last_result']['run_at']=invalid
             self.assertNotIn('collection_at',d.snapshot(self.root,self.info,1797174182))
 
+    def test_scheduler_outcomes_and_legacy_aliases(self):
+        state = self.root/'scheduled-update'
+        state.mkdir()
+        for raw, expected in [('OK','PASS'), ('PASS','PASS'), ('FAILED','FAILED'),
+                              ('HOLD','HOLD'), ('ERROR','ERROR'), ('PRIVATE','UNKNOWN'),
+                              ('PRECHECK_FAILED','PRECHECK_FAILED'),
+                              ('SELFTEST_FAILED','SELFTEST_FAILED')]:
+            with self.subTest(raw=raw):
+                (state/'autonomy-status.env').write_text(f'AUTONOMY_RESULT={raw}\n')
+                snap = d.snapshot(self.root/'automation', self.info, 1797174182)
+                self.assertEqual(expected, snap['autonomy'])
+                self.assertNotIn('PRIVATE', json.dumps(snap))
+
+    @patch.object(d,'delivery_enabled',return_value=True)
+    @patch.object(subprocess,'run')
+    def test_failure_stage_survives_delivery(self, run, enabled):
+        state = self.root/'scheduled-update'
+        state.mkdir()
+        (state/'autonomy-status.env').write_text('AUTONOMY_RESULT=SELFTEST_FAILED\n')
+        folder = self.root/'automation'
+        folder.mkdir()
+        self.assertEqual('SENT', d.record(self.root, folder, self.info))
+        payload = run.call_args.kwargs['input']
+        self.assertLessEqual(len(payload), 2048)
+        report = json.loads(payload)
+        self.assertEqual('SELFTEST_FAILED', report['snapshot']['autonomy'])
+        self.assertEqual(1, report['issue_observations_24h']['AUTONOMY_SELFTEST_FAILED'])
+
     def test_observe_blocked_recovery_without_granting_it(self):
         state=self.root/'scheduled-update'
         state.mkdir()

@@ -13,6 +13,9 @@ from execution.tablet_autonomy_hold_readback_20261205 import read_log, RECOVERY_
 NAME = 'TCG_TABLET_DIAGNOSTICS_V1.json'
 
 
+AUTONOMY_FAILURES = frozenset({'PRECHECK_FAILED', 'SELFTEST_FAILED', 'FAILED', 'ERROR'})
+
+
 def snapshot(directory, result, now):
     data = {'at': int(now), 'supervisor': 'HOLD', 'collection': 'UNAVAILABLE',
             'autonomy': 'UNKNOWN', 'learning_ok': None}
@@ -65,7 +68,9 @@ def snapshot(directory, result, now):
         fields = dict(line.split('=', 1) for line in safe_read_text(
             state/'autonomy-status.env', max_bytes=8192).splitlines() if '=' in line)
         outcome = fields.get('AUTONOMY_RESULT')
-        if outcome in ('PASS','HOLD','FAILED','ERROR'):
+        if outcome == 'OK':
+            outcome = 'PASS'
+        if outcome in ('PASS', 'HOLD') or outcome in AUTONOMY_FAILURES:
             data['autonomy'] = outcome
         path = Path(fields.get('AUTONOMY_LOG', ''))
         if (outcome == 'HOLD' and path.parent == state/'logs' and not state.is_symlink()
@@ -112,7 +117,7 @@ def record(repo, directory, result):
                 prior = json.loads(safe_read_text(history,max_bytes=16384))
             except (OSError,ValueError,RecursionError):
                 prior = []
-        allowed = REASONS | {'INDEX_FULL','HIGH_DRIFT','NO_SNAPSHOT','SUPERVISOR_HOLD'}
+        allowed = REASONS | {'AUTONOMY_'+key for key in AUTONOMY_FAILURES} | {'INDEX_FULL','HIGH_DRIFT','NO_SNAPSHOT','SUPERVISOR_HOLD'}
         samples = []
         for item in prior[-23:] if isinstance(prior,list) else []:
             if (isinstance(item,dict) and type(item.get('at')) is int and
@@ -120,6 +125,8 @@ def record(repo, directory, result):
                 samples.append({'at':item['at'], 'codes':[c for c in sorted(allowed) if c in item['codes']]})
         latest = report['snapshot']
         codes = set(latest.get('codes',[]))
+        if latest.get('autonomy') in AUTONOMY_FAILURES:
+            codes.add('AUTONOMY_'+latest['autonomy'])
         if latest.get('high_drift'): codes.add('HIGH_DRIFT')
         if latest['collection']=='UNAVAILABLE': codes.add('NO_SNAPSHOT')
         if latest['supervisor']=='HOLD': codes.add('SUPERVISOR_HOLD')
