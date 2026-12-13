@@ -203,6 +203,17 @@ def main():
     except TimeoutError:result={'status':'BUSY','local_only':True}
     except (AutomationHold,runtime.HandoffHold,OSError,ValueError,subprocess.SubprocessError) as exc:
         result={'status':'HOLD','reason':str(exc) if isinstance(exc,(AutomationHold,runtime.HandoffHold)) else type(exc).__name__}
+    if args.command=='tick' and result.get('status') in ('SUPERVISING','HOLD'):
+        try:
+            require_termux()
+            if configured(ROOT):
+                from execution.tablet_diagnostic_summary import record
+                result['diagnostic_delivery']=record(ROOT,state_directory(),result)
+                if result['diagnostic_delivery']=='SENT':
+                    result['local_only']=False
+        except Exception:
+            # Diagnostics cannot interrupt the supervisor or expose exception text.
+            result['diagnostic_delivery']='UNAVAILABLE'
     print(json.dumps(result,ensure_ascii=False,indent=2))
     return 2 if result.get('status') in ('HOLD','RETRY_WAIT') else 0
 

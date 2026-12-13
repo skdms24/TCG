@@ -3527,6 +3527,10 @@
       "sha256": "5146e889ba3c17c5a0bfaeda83312731faf96414faa80f04bee77fccfb8098c3",
       "bytes": 7609
     },
+    "execution/tablet_diagnostic_summary.py": {
+      "sha256": "010b2d75a16f469be6ed453845b821977bcf08216c737ed6dd5f60d1511a38dd",
+      "bytes": 6108
+    },
     "execution/tablet_display_fast_v901.py": {
       "sha256": "26ad626000cfe7b941ecd87cfc44cddc668aa139d46ce2008623aca4dba1617b",
       "bytes": 5159
@@ -3616,8 +3620,8 @@
       "bytes": 4368
     },
     "execution/tablet_local_automation.py": {
-      "sha256": "df1ed867a9acbeaf58d5979163106214502e0a67bfc2d9f64d5c237d26afbff7",
-      "bytes": 10404
+      "sha256": "95f676c2bde68fdaea4b4375bd5370f049849c23a5cd6bbc16a16431e86fd1d0",
+      "bytes": 10985
     },
     "execution/tablet_local_learning.py": {
       "sha256": "c1a43515e60ba791575ff61ba5c478b131f6c13c251ab0eba8f2d06d40ad519e",
@@ -4247,6 +4251,10 @@
       "sha256": "99745b327a7ef6f17872a5b6c7b7b4f5c8c044f0ac1b218f9e482cd8c6e3a4f4",
       "bytes": 4981
     },
+    "execution/tests/test_tablet_diagnostic_summary.py": {
+      "sha256": "d998d2f1f96eb08cc7b50ec9dc329f8ce35dd4500d4d6bd7f7bcffc41b2a6903",
+      "bytes": 3367
+    },
     "execution/tests/test_tablet_display_fast_v901.py": {
       "sha256": "245de2c7d9ffad979dd72f840e672ead75649c89ded0e919b9c41adcb7f12d71",
       "bytes": 14263
@@ -4474,6 +4482,10 @@
     "execution/tests/test_tablet_workspace_truth_20261123.py": {
       "sha256": "cee4ef5db8ec1a1dae5ddee28f56902c34bb30b358ced86152b7b1435d25ea1e",
       "bytes": 3363
+    },
+    "execution/tests/test_tailscale_approved_read_20261210.py": {
+      "sha256": "6c97e883456a30e07abb2792eadd14dbc65d3f8cecbe496a8264e29f64cecc75",
+      "bytes": 4973
     },
     "execution/tests/test_tcg_local_collection_v505.py": {
       "sha256": "3eb4df6ff44518abef910d8644da2c0e91a56d8068c4d5a30eef44f205a35f1f",
@@ -8026,10 +8038,6 @@
     "학습자료_백업.bat": {
       "sha256": "ede8c9bf5a23df86776c5d9b518c8031f9695bd69085259a18c7e5ed994a34e1",
       "bytes": 396
-    },
-    "execution/tests/test_tailscale_approved_read_20261210.py": {
-      "sha256": "6c97e883456a30e07abb2792eadd14dbc65d3f8cecbe496a8264e29f64cecc75",
-      "bytes": 4973
     }
   },
   "mutable_json": {},
