@@ -4706,6 +4706,34 @@ def preserve_reviewed_v653_scope(visible,source,head='HEAD'):
 V654_PROOF = {'schema': 'tablet-metadata-repair-successor/v654', 'base_commit': '6412c6cdf956f159805b058f4c08c06a86b9be41', 'candidate_commit': 'e5e898f8dd6e93fea5c4042e9ca2c763ab5d0421', 'reviewed_sha256': {'_audit_progress.py': None, 'docs/tablet/V654_METADATA_REPAIR.md': '3be190f595d17d9f83a60de684ad68fc721b9efe3838dc64ff640f63a7cce2cd', 'execution/tablet_image_metadata_repair.py': 'ea499f1daa587475bc18b8da993da6584c44bb7a03f60872ac0d32dd042d0a94', 'execution/tests/test_metadata_repair_v654.py': '30cd2ff07d26db3da119be2939517d22d3a44815c758e5da32f30032d2d9395e', 'execution/tests/test_workspace_successor_v653.py': '852e2fff8e6c2e4f358fce4a2c4c0354276d95a89fa1d9e70ffe716598989fcb', 'tablet_image_auto_v2.py': 'b6f5318e15c0ff68f1b8b4fd01beca9711478ea15842ebaff931578b6d61e48b', 'tablet_runtime_manifest.py': '9eaf980db06a4d6e9948a10fd130b0429c695293c1e9b16cd660aa0d1fa424a3'}, 'baseline_sha256': {'_audit_progress.py': 'e4561a89779fc9c8f4b4d474bc2ce4285b65174eb29a6bf20f47a5e30456d674', 'docs/tablet/V654_METADATA_REPAIR.md': None, 'execution/tablet_image_metadata_repair.py': None, 'execution/tests/test_metadata_repair_v654.py': None, 'execution/tests/test_workspace_successor_v653.py': '228a85eb1c56565804da953929677df8642e4ef86ad1ffd56c0a51e1beffb3b5', 'tablet_image_auto_v2.py': '356cbf5ce2d80b9499e9309ee70e01fa5108cfe756dea876a6f9c9ab98c8a164', 'tablet_runtime_manifest.py': '0c99b823ecb6f067788c91d55f548d0c965b8a6510091d8489dca4727cc02845'}, 'candidate_auxiliary_paths': ['integrity_manifest.json'], 'physical_tablet_runtime_verified': False, 'deployment_allowed': False}
 
 @head_validation_request(share_objects=True)
+def _partial_set_evidence():
+    from execution.photo_link_outcomes_successor_20261206 import git, regular, live, manifest, pin, MANIFEST
+    base = '26f40f73801569bd5a33146897e97b2642658197'
+    tree = '7d4354ef1cef25f11e0009b85df23d8333c5f75b'
+    paths = {'execution/tablet_image_metadata_repair.py','execution/tests/test_metadata_repair_v654.py'}
+    git('merge-base','--is-ancestor',V654_PROOF['candidate_commit'],base)
+    rows=git('log','--ancestry-path','--format=%H %T %P',base+'..HEAD').decode().splitlines()
+    [revision]=[row.split()[0] for row in rows if row.split()[1:]==[tree,base]]
+    delta=git('diff','--no-renames','--name-only','-z',base,revision)
+    assert set(delta.decode().rstrip(chr(0)).split(chr(0)))==paths|{MANIFEST}
+    prior=manifest(regular(base,MANIFEST))
+    prior['generated_at']='2026-12-13T15:12:12+00:00'
+    current=regular('HEAD',MANIFEST)
+    assert current==live(MANIFEST)
+    entries=manifest(current)['files']
+    for name in paths:
+        old=regular(base,name)
+        assert pin(old)['sha256']==V654_PROOF['reviewed_sha256'][name],name
+        assert prior['files'][name]==pin(old),name
+        raw=regular(revision,name)
+        assert raw==regular('HEAD',name)==live(name)==(ROOT/name).read_bytes(),name
+        assert entries[name]==pin(raw),name
+        prior['files'][name]=pin(raw)
+    assert prior==manifest(regular(revision,MANIFEST))
+    return True
+
+
+@head_validation_request(share_objects=True)
 @_visit_once
 def assert_v654_successor(testcase):
     """Immutable ancestry/source pins plus uncached live bytes, no device claim."""
@@ -4726,6 +4754,8 @@ def assert_v654_successor(testcase):
         testcase.assertFalse(current.is_symlink(),name)
         if name in V655_PROOF['reviewed_sha256']:
             testcase.assertEqual(V655_PROOF['baseline_sha256'][name],digest,name)
+        elif name in ('execution/tablet_image_metadata_repair.py','execution/tests/test_metadata_repair_v654.py'):
+            testcase.assertTrue(_partial_set_evidence())
         elif name == 'tablet_image_auto_v2.py' and hashlib.sha256(current.read_bytes()).hexdigest() != digest:
             _assert_rotation_descendant(testcase, name, candidate, digest)
         elif digest is None:testcase.assertFalse(current.exists(),'unreviewed restored V654 path: '+name)
