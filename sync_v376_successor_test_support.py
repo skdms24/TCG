@@ -6,7 +6,8 @@ exact newer generation; no historical generation is silently relaxed.
 from __future__ import annotations
 
 import hashlib
-from functools import lru_cache
+from functools import lru_cache, wraps
+from contextvars import ContextVar
 import json
 from pathlib import Path
 import subprocess
@@ -20,6 +21,35 @@ _ORIGINAL_GIT_RUN = _git_validation_run
 _ORIGINAL_GIT_OUTPUT = _git_validation_output
 
 ROOT = Path(__file__).resolve().parent
+
+
+_validation_walk = ContextVar("successor_walk", default=None)
+
+
+def _visit_once(check):
+    """Visit a shared descendant once inside one synchronous assertion tree.
+
+    Independent public checks start with an empty walk. Never mark an exception
+    or a soft unittest failure as complete, or share across checkouts or cases.
+    """
+    @wraps(check)
+    def visit(testcase):
+        current = _validation_walk.get()
+        if current is None or current[0] is not testcase or current[1] != ROOT:
+            token = _validation_walk.set((testcase, ROOT, set()))
+            try:
+                return check(testcase)
+            finally:
+                _validation_walk.reset(token)
+        done = current[2]
+        if check in done:
+            return
+        result = check(testcase)
+        outcome = getattr(testcase, "_outcome", None)
+        if result is None and (outcome is None or outcome.success):
+            done.add(check)
+        return result
+    return visit
 
 
 def _successor_git_cache(maxsize, *pin_names):
@@ -4045,6 +4075,7 @@ def _collection_test_descendant(source, digest):
 
 
 @head_validation_request(share_objects=True)
+@_visit_once
 def assert_v645_feature_successor(testcase):
     proof=V645_FEATURE_PROOF
     path=ROOT/'.github/tablet-autonomy/feature_catalog_successor_v645.json'
@@ -4156,6 +4187,7 @@ def _v646_immutable_commit_evidence(base,candidate,paths):
 
 
 @head_validation_request(share_objects=True)
+@_visit_once
 def assert_v646_feature_successor(testcase):
     proof=V646_FEATURE_PROOF
     path=ROOT/'.github/tablet-autonomy/feature_catalog_successor_v646.json'
@@ -4242,6 +4274,7 @@ V648_UPDATE_PROOF = {'schema': 'tablet-preserved-update-successor/v648', 'base_c
 
 
 @head_validation_request(share_objects=True)
+@_visit_once
 def assert_v648_update_successor(testcase):
     proof=V648_UPDATE_PROOF
     path=ROOT/'.github/tablet-autonomy/preserved_update_successor_v648.json'
@@ -4352,6 +4385,7 @@ def preserve_reviewed_v648_update_scope(visible,source,head='HEAD',*,prior_head=
 
 
 @head_validation_request(share_objects=True)
+@_visit_once
 def assert_v649_update_successor(testcase):
     proof=V649_UPDATE_PROOF
     path=ROOT/'.github/tablet-autonomy/preserved_update_successor_v649.json'
@@ -4399,6 +4433,7 @@ def preserve_reviewed_v649_update_scope(visible,source,head='HEAD',*,prior_head=
 
 
 @head_validation_request(share_objects=True)
+@_visit_once
 def assert_v650_update_successor(testcase):
     proof=V650_UPDATE_PROOF
     path=ROOT/'.github/tablet-autonomy/preserved_update_successor_v650.json'
@@ -4447,6 +4482,7 @@ def preserve_reviewed_v650_update_scope(visible,source,head='HEAD',*,prior_head=
 
 
 @head_validation_request(share_objects=True)
+@_visit_once
 def assert_v651_update_successor(testcase):
     proof=V651_UPDATE_PROOF
     path=ROOT/'.github/tablet-autonomy/preserved_update_successor_v651.json'
@@ -4512,6 +4548,7 @@ def _assert_rotation_descendant(testcase, name, candidate, digest):
 
 
 @head_validation_request(share_objects=True)
+@_visit_once
 def assert_v652_successor(testcase):
     """Immutable ancestry/source pins plus uncached live bytes, no device claim."""
     proof=V652_PROOF
@@ -4593,6 +4630,7 @@ def _reviewed_document_path(testcase, name):
 V653_PROOF = {'schema': 'tablet-workspace-evidence-successor/v653', 'base_commit': '88ce4476bf0e2b2515ab375323aed1b87ed0d52c', 'candidate_commit': '25541824d810f5c99563faa8edc53a10b25bb32a', 'reviewed_sha256': {'docs/tablet/V653_WORKSPACE_REVIEW.md': 'cc18e73a4ddeb61fddd08316e4587fda2b030be99c00d856f1c83f44a76cd7a4', 'execution/tablet_catalog_bridge.py': 'e2789fca6f90c69db42b72e7671b0491664312995aba4cce951271a13e710cf9', 'execution/tests/test_continuous_successor_v652.py': '51a566fdc3e8425f8d86c0c5eb0ff62a916c2376fcaa95d75da62af5ee0b0763', 'execution/tests/test_tablet_learning_progress.py': 'cad089f6034dff188b330039f27c68132b2fcbf388966d11b659cc8c1b46adf2', 'execution/tests/test_workspace_features_v653.py': '2fee1b03a2584f0c8ce88a5c9745fb5977f91e3a3d89d72e80a3908937e4f54e', 'feature_category_nav.css': 'b0183d459ca17cc8e632453a4ecfcd1e7df4aa9a2ed9bf3e0e2347bdeeb2db83', 'index.html': '0716baf9d953e804446a49f956fb8ec578a1b3218f515d1e158735a88a6e1be6', 'social_event_discovery.py': 'bf6e44e66bdfaa605e3f55768255c5e70142c93d712f0be9bce26fbd383653e6', 'tablet_image_library_v1.js': '647ff9d439c1735e245387313d74e1ff7c61e748c8e527eec2fada76639ff205', 'tablet_image_library_v1.py': 'accaa34a559981aff051dce79f384a1026de2b0a0e8143d2ec93981743da9ab8', 'tcg_card_detail_v566.css': '0b4213aee2a4125da0f2263ab438a74c795c56601072aa9a2c9b167f2381bec5', 'tcg_card_detail_v566.js': '60c7621b6f0071fda09f348d4e8e4d69da2e5b3ab62be4285e9b1991b01e8093', 'test_tablet_gpt_tcg_grader_sync_v652.py': 'ee2af805a57241af4cd6fe2ac9fc9418c621ad9d1033745c4a00d43cafe09a7a', 'test_tablet_learning_progress.py': None, 'update_promo_events.py': '02959b8c5868ea6c6f188b8a8ac13614d17633d4f6e858bc46d0e5629558a024'}, 'baseline_sha256': {'docs/tablet/V653_WORKSPACE_REVIEW.md': None, 'execution/tablet_catalog_bridge.py': '8f5ba228a3c6bb2900acd26d5e5008e55e2049c4f6d70a62f27b00e2f1af9329', 'execution/tests/test_continuous_successor_v652.py': '7598f0a08610600bd68350077dea8f3fd071f45877811a86509ea191b66c8f61', 'execution/tests/test_tablet_learning_progress.py': None, 'execution/tests/test_workspace_features_v653.py': None, 'feature_category_nav.css': '9fdd7d9ec4373012f0568021fa66a8e052f0721944ec8cfd86533ebf217d8a7b', 'index.html': '3115f1925677d4d305a39de156cf8b5fdab44610f287c348483cc8a4a53b05db', 'social_event_discovery.py': 'e1067750e11e3c3a4af9005fbf4f42bcbaf008415a857d2c313a5be6393ff824', 'tablet_image_library_v1.js': 'a74f7eb6f08e24c7e60fb10748702328580e417cf723170c3320fb623e376d65', 'tablet_image_library_v1.py': 'd8c0d3809d4571a740d40b0e064729c7928ca5ae14fd5500f5a797c2d124092f', 'tcg_card_detail_v566.css': '28cf226ff692ab57c98ad95533257ef2195d330c41cfb2e1ce36ab7a7aa0e9b9', 'tcg_card_detail_v566.js': '87186e18ef098ea3bba56869a1de0f61db846103ee093cfaf1022601733dfe88', 'test_tablet_gpt_tcg_grader_sync_v652.py': 'd0e7faa8c57e3eecad1bfa9191682face4d3aad1189f2a8003891612a1a12251', 'test_tablet_learning_progress.py': 'cad089f6034dff188b330039f27c68132b2fcbf388966d11b659cc8c1b46adf2', 'update_promo_events.py': '3df84a23f7dd04b932a8ba8b81d74d8ffb0336f7c1d5917c923d8121f5ee3877'}, 'candidate_auxiliary_paths': ['integrity_manifest.json'], 'physical_tablet_runtime_verified': False, 'deployment_allowed': False}
 
 @head_validation_request(share_objects=True)
+@_visit_once
 def assert_v653_successor(testcase):
     """Immutable ancestry/source pins plus uncached live bytes, no device claim."""
     proof=V653_PROOF
@@ -4668,6 +4706,7 @@ def preserve_reviewed_v653_scope(visible,source,head='HEAD'):
 V654_PROOF = {'schema': 'tablet-metadata-repair-successor/v654', 'base_commit': '6412c6cdf956f159805b058f4c08c06a86b9be41', 'candidate_commit': 'e5e898f8dd6e93fea5c4042e9ca2c763ab5d0421', 'reviewed_sha256': {'_audit_progress.py': None, 'docs/tablet/V654_METADATA_REPAIR.md': '3be190f595d17d9f83a60de684ad68fc721b9efe3838dc64ff640f63a7cce2cd', 'execution/tablet_image_metadata_repair.py': 'ea499f1daa587475bc18b8da993da6584c44bb7a03f60872ac0d32dd042d0a94', 'execution/tests/test_metadata_repair_v654.py': '30cd2ff07d26db3da119be2939517d22d3a44815c758e5da32f30032d2d9395e', 'execution/tests/test_workspace_successor_v653.py': '852e2fff8e6c2e4f358fce4a2c4c0354276d95a89fa1d9e70ffe716598989fcb', 'tablet_image_auto_v2.py': 'b6f5318e15c0ff68f1b8b4fd01beca9711478ea15842ebaff931578b6d61e48b', 'tablet_runtime_manifest.py': '9eaf980db06a4d6e9948a10fd130b0429c695293c1e9b16cd660aa0d1fa424a3'}, 'baseline_sha256': {'_audit_progress.py': 'e4561a89779fc9c8f4b4d474bc2ce4285b65174eb29a6bf20f47a5e30456d674', 'docs/tablet/V654_METADATA_REPAIR.md': None, 'execution/tablet_image_metadata_repair.py': None, 'execution/tests/test_metadata_repair_v654.py': None, 'execution/tests/test_workspace_successor_v653.py': '228a85eb1c56565804da953929677df8642e4ef86ad1ffd56c0a51e1beffb3b5', 'tablet_image_auto_v2.py': '356cbf5ce2d80b9499e9309ee70e01fa5108cfe756dea876a6f9c9ab98c8a164', 'tablet_runtime_manifest.py': '0c99b823ecb6f067788c91d55f548d0c965b8a6510091d8489dca4727cc02845'}, 'candidate_auxiliary_paths': ['integrity_manifest.json'], 'physical_tablet_runtime_verified': False, 'deployment_allowed': False}
 
 @head_validation_request(share_objects=True)
+@_visit_once
 def assert_v654_successor(testcase):
     """Immutable ancestry/source pins plus uncached live bytes, no device claim."""
     proof=V654_PROOF
@@ -4713,6 +4752,7 @@ def preserve_reviewed_v654_scope(visible,source,head='HEAD'):
 V655_PROOF = {'schema': 'tablet-official-source-successor/v655', 'base_commit': '19953a2e25a4369d07ae99f095c7f8008ba5d5bc', 'candidate_commit': '627e4727eae2b69ee4a96e3671928282eaffe849', 'reviewed_sha256': {'docs/tablet/V655_SOURCE_COLLECTION.md': '08535ce5ad1a72d62340a4d1d7acba0e37875c688541d1d9778abdf3176f1517', 'execution/official_social_discovery.py': 'b3901bdc27f79facca008d73dc4f812d34d8fd5696114fa57d8c604f45dd6020', 'execution/tests/test_current_runtime_verifier_v295.py': 'cdbe7dcd7018c4672dd94ae3f89017732d52fed44ca4c9df9fb334f19bcd437d', 'execution/tests/test_info_filters_v655.py': '55f92b753901990574c58def815ce3f9e26108aadb086c668b9bbccf73659757', 'execution/tests/test_metadata_successor_v654.py': '0ab5d306b45fcee052bfc7f0057f4ea3c5906a25e52cb6fa1e3a58ab3fff20c0', 'execution/tests/test_source_collection_v655.py': '80a161498175586b4b34d53ca71e14a2155de5e09b4d801725538ed2c484e5f2', 'execution/tests/verify_info_filters_v655.js': '2aae00b1307649898d160ccd7a64cc6b3dcc58fd23903293eb026aa73cc4cb59', 'feature_category_nav.css': '48e499427c7e1cff471a0c1cb13091b69ab7a4fd9ddabb7afd1e5c023c900a5d', 'index.html': '34550c2bc3c97f948a1b1908c689aea68d21d2ab629ba33e081b62890f732732', 'multi_route_event_discovery.py': '619729ec51e4c6b17c5b1f2a5cf7ffa856be5d5daae4970f46a36be5b010a00c', 'social_event_discovery.py': 'a1abcfaa0836bf0298638ea696b84f465e02af34c8b0a66ca9dc21fef4288521', 'tablet_runtime_manifest.py': 'c21c380700b9a441cfe5303b29319ae83f1cfd99d3c861485f7e71218eea67b2', 'test_current_runtime_verifier_v295.py': None, 'verify_browser_runtime.js': 'b844c5440313ba10a229dce18355e5055ba1571d69516f6b8349af3017777beb'}, 'baseline_sha256': {'docs/tablet/V655_SOURCE_COLLECTION.md': None, 'execution/official_social_discovery.py': None, 'execution/tests/test_current_runtime_verifier_v295.py': None, 'execution/tests/test_info_filters_v655.py': None, 'execution/tests/test_metadata_successor_v654.py': '54d0ca548c03f27e48dd076aef35abd7dd00c9be73f2436665bf3811bb63533c', 'execution/tests/test_source_collection_v655.py': None, 'execution/tests/verify_info_filters_v655.js': None, 'feature_category_nav.css': 'b0183d459ca17cc8e632453a4ecfcd1e7df4aa9a2ed9bf3e0e2347bdeeb2db83', 'index.html': '0716baf9d953e804446a49f956fb8ec578a1b3218f515d1e158735a88a6e1be6', 'multi_route_event_discovery.py': '2062ed6fd7f2ae996e8b10974acc3bb8b750ceb29e7670f7b6f5a4613f6424d4', 'social_event_discovery.py': 'bf6e44e66bdfaa605e3f55768255c5e70142c93d712f0be9bce26fbd383653e6', 'tablet_runtime_manifest.py': '9eaf980db06a4d6e9948a10fd130b0429c695293c1e9b16cd660aa0d1fa424a3', 'test_current_runtime_verifier_v295.py': 'cdbe7dcd7018c4672dd94ae3f89017732d52fed44ca4c9df9fb334f19bcd437d', 'verify_browser_runtime.js': '8e126fea09b4cf7fd2a2fe5f9453cef71ce563b64a317b4c89146d4aaba54df8'}, 'candidate_auxiliary_paths': ['integrity_manifest.json'], 'physical_tablet_runtime_verified': False, 'deployment_allowed': False}
 
 @head_validation_request(share_objects=True)
+@_visit_once
 def assert_v655_successor(testcase):
     """Immutable ancestry/source pins plus uncached live bytes, no device claim."""
     proof=V655_PROOF
@@ -4765,6 +4805,7 @@ def preserve_reviewed_v655_scope(visible,source,head='HEAD'):
 V656_PROOF = {'schema': 'tablet-source-recovery-successor/v656', 'base_commit': '0aefc13834a202c4d5213476e6ba1281816369d2', 'candidate_commit': '3345fb845217d2d331b4feb80180c6a1ac9dfc12', 'reviewed_sha256': {'TABLET_SCHEDULED_UPDATE.sh': 'b6bd75a65089cf8e34a168eadcd4d05da1591d24301171da2204ea4f987e26c6', 'docs/tablet/V656_SOURCE_RECOVERY.md': 'c6a9c1f04ed3a98fb2d9cfd88fc3f73d53d5717a067b4ae411e8c342170a38b8', 'docs/tablet/V656_TERMUX_AUTOMATION.md': '6259dd78774e3318fb24d8851ed0cfdb082d0953e57f1a8f52ec5ab76e2c200d', 'execution/official_social_discovery.py': '1e9059055bb2f155d129d9986fae43314222060d0de1c7c701303dfb7c1f43f5', 'execution/tablet_local_automation.py': 'c600fe6c3fff9c4e69c256fad4dd22ceded7fbc28f395ac76a20700fcc0dd2ed', 'execution/tablet_local_learning.py': '6b95f175c694a07e571a40466f97f3bd5dc43ae4aa076f8249a7d0741ee3309c', 'execution/tests/test_grading_proxy_costs.py': 'ebd90d953fa58d1f3205284b74c3281a37fff81456ba5ce120b8ccadf7e4aa8a', 'execution/tests/test_source_recovery_v656.py': 'd23e49777b05d72a44d4c30500f9956e4231953516971177cf25f42563166fac', 'execution/tests/test_source_successor_v655.py': '04f3e2cd6cfb145eb0fb0e3bd03a18d34b2df9953efbf67d48ae933dbc12eca9', 'execution/tests/test_tablet_learning_entrypoint.py': 'ac9ae48b242f62e15415af8f0e4e02473ac46fb1d70303e3f3215fea9c4aba06', 'execution/tests/test_tablet_local_automation_v656.py': '9378c1d4d62b0b0bb2194b3c103dccf38041728b0fe8ca8ff2c91c5bd0e91fec', 'main': '20409d12bf5bf5b0caadf83a530f7d26b3520b8c330cce4ce6e1c26ef089c90e', 'social_event_discovery.py': '4672954b71d3df216f3abf231c4d594d4e8e70a191fe705911b11eb40fea270d', 'tablet_runtime_manifest.py': '81fe1354027dac2701571534e35acbd47cda46d038513e30f2a7f2d3664febff', 'test_grading_proxy_costs.py': None}, 'baseline_sha256': {'TABLET_SCHEDULED_UPDATE.sh': '7540f5954e2d8112e155b0e79c2e1fdda6d3161d84b34e8d4ccc82d4e58ee9c8', 'docs/tablet/V656_SOURCE_RECOVERY.md': None, 'docs/tablet/V656_TERMUX_AUTOMATION.md': None, 'execution/official_social_discovery.py': 'b3901bdc27f79facca008d73dc4f812d34d8fd5696114fa57d8c604f45dd6020', 'execution/tablet_local_automation.py': None, 'execution/tablet_local_learning.py': None, 'execution/tests/test_grading_proxy_costs.py': None, 'execution/tests/test_source_recovery_v656.py': None, 'execution/tests/test_source_successor_v655.py': '5afa09b9bf4e1a2b2156b75affa81316266e90988f4a0066c0bcbf514d73a354', 'execution/tests/test_tablet_learning_entrypoint.py': 'a8f6e22ca071c4d6454bab6287cdfe19bc32cf140b06aad0ca83a066dc1f0f62', 'execution/tests/test_tablet_local_automation_v656.py': None, 'main': '773b4120cba2d1050f8606275b5655441c50be62ee615fb2957510c5ab45bd02', 'social_event_discovery.py': 'a1abcfaa0836bf0298638ea696b84f465e02af34c8b0a66ca9dc21fef4288521', 'tablet_runtime_manifest.py': 'c21c380700b9a441cfe5303b29319ae83f1cfd99d3c861485f7e71218eea67b2', 'test_grading_proxy_costs.py': 'ebd90d953fa58d1f3205284b74c3281a37fff81456ba5ce120b8ccadf7e4aa8a'}, 'candidate_auxiliary_paths': ['integrity_manifest.json'], 'physical_tablet_runtime_verified': False, 'deployment_allowed': False}
 
 @head_validation_request(share_objects=True)
+@_visit_once
 def assert_v656_successor(testcase):
     """Immutable ancestry/source pins plus uncached live bytes, no device claim."""
     proof=V656_PROOF
