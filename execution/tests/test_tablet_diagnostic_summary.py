@@ -75,3 +75,41 @@ class DiagnosticTests(unittest.TestCase):
         parent(self)
         parent(self)
         self.assertEqual(3,len(calls))
+
+    def test_distinguish_run_time_failures_and_waits(self):
+        self.data['last_result'].update(run_at='2026-12-13T13:43:35.273420+00:00',
+            issues=['mtg|US: 출처 요청 예산 도달','PRIVATE: 출처 MIME 형식 오류'],
+            per_source={'mtg|US':{'errors':0},'pokemon|US':{'errors':2},
+                        'PRIVATE':{'errors':4},'swu|US':{'errors':True}})
+        snapshot=d.snapshot(self.root,self.info,1797174182)
+        self.assertLess(snapshot['collection_at'],snapshot['at'])
+        self.assertEqual({'pokemon|US':2},snapshot['source_errors'])
+        self.assertEqual(1,snapshot['detail_hints']['RESPONSE_MIME'])
+        self.assertNotIn('PRIVATE',json.dumps(snapshot))
+        for invalid in ['2027-01-01T00:00:00+00:00','2026-01-01','bad',True]:
+            self.data['last_result']['run_at']=invalid
+            self.assertNotIn('collection_at',d.snapshot(self.root,self.info,1797174182))
+
+    def test_observe_blocked_recovery_without_granting_it(self):
+        state=self.root/'scheduled-update'
+        state.mkdir()
+        log=state/'logs/autonomy-20261213-230000.log'
+        (state/'autonomy-status.env').write_text(f'AUTONOMY_RESULT=HOLD\nAUTONOMY_LOG={log}\n')
+        with patch.object(d,'read_log',return_value=dict(first_gate_reasons=['HIGH_DRIFT_RECOVERY_ONLY'],
+                largest_change_dimension='source_health',selected_gate_action='TRAIN_JOB_STRATEGY',
+                recovery_action_candidates=['RECHECK_DEGRADED_SOURCES','PRIVATE'], repeated_hold_risk=True)):
+            info=d.snapshot(self.root/'automation',self.info,1797174182)['recovery']
+        self.assertEqual(['RECHECK_DEGRADED_SOURCES'],info['candidates'])
+        self.assertFalse(info['selected_recovery'])
+        self.assertTrue(info['repeat_risk'])
+
+    @patch.object(d,'delivery_enabled',return_value=True)
+    @patch.object(subprocess,'run')
+    def test_optional_detail_never_expands_upload_budget(self,run,enabled):
+        with patch.object(d,'snapshot',return_value={'collection':'LAST_RESULT','supervisor':'HOLD',
+                'source_errors':{'PRIVATE': 'x'*2500},'collection_at':111}):
+            self.assertEqual('SENT',d.record(self.root,self.root,self.info))
+        payload=run.call_args.kwargs['input']
+        self.assertLessEqual(len(payload),2048)
+        self.assertNotIn(b'PRIVATE',payload)
+        self.assertEqual(111,json.loads(payload)['snapshot']['collection_at'])

@@ -1,4 +1,5 @@
 """Hourly bounded diagnostics from the existing Termux supervisor. Never read photos."""
+from datetime import datetime
 import json
 from pathlib import Path
 import re
@@ -7,7 +8,7 @@ import time
 
 from safe_runtime import atomic_write_json, safe_read_text, exclusive_file_lock
 from execution.tablet_collection_report_v899 import ROUTES, read_snapshot, issue_hints, REASONS
-from execution.tablet_autonomy_hold_readback_20261205 import read_log
+from execution.tablet_autonomy_hold_readback_20261205 import read_log, RECOVERY_ACTIONS
 
 NAME = 'TCG_TABLET_DIAGNOSTICS_V1.json'
 
@@ -30,7 +31,26 @@ def snapshot(directory, result, now):
             counts = {k:last[k] for k in ('scanned','saved','errors','skipped','metadata_enriched')
                       if type(last.get(k)) is int and 0 <= last[k] <= 10**7}
             issues = last.get('issues', [])
-            hints = issue_hints(issues)['hint_counts']
+            summary = issue_hints(issues)
+            hints = summary['hint_counts']
+            data['detail_hints'] = summary['detail_hint_counts']
+            # A report can repeat the same collection for several hours.
+            try:
+                dt = datetime.fromisoformat(last.get('run_at'))
+                if dt.tzinfo and 0 < dt.timestamp() <= now:
+                    data['collection_at'] = int(dt.timestamp())
+            except (TypeError, ValueError, OverflowError, OSError):
+                pass
+            sources = last.get('per_source')
+            if isinstance(sources, dict):
+                from tablet_image_auto_v2 import SUPPORTED
+                data['source_errors'] = {}
+                for game, region in sorted(SUPPORTED):
+                    key = game+'|'+region
+                    entry = sources.get(key)
+                    n = entry.get('errors') if isinstance(entry, dict) else None
+                    if type(n) is int and 0 < n <= 10**7:
+                        data['source_errors'][key] = n
             codes = sorted(set(hints) & REASONS)
             if any(isinstance(msg,str) and '보관함 목록 용량' in msg for msg in issues):
                 codes.append('INDEX_FULL')
@@ -51,6 +71,12 @@ def snapshot(directory, result, now):
         if (outcome == 'HOLD' and path.parent == state/'logs' and not state.is_symlink()
                 and not path.parent.is_symlink() and re.fullmatch(r'autonomy-\d{8}-\d{6}\.log',path.name)):
             summary = read_log(path)
+            selected = summary.get('selected_gate_action')
+            data['recovery'] = {
+                'candidates': sorted(RECOVERY_ACTIONS.intersection(summary.get('recovery_action_candidates', []))),
+                'selected_recovery': selected in RECOVERY_ACTIONS if selected else None,
+                'repeat_risk': summary.get('repeated_hold_risk') is True,
+            }
             data['high_drift'] = 'HIGH_DRIFT_RECOVERY_ONLY' in summary['first_gate_reasons']
             data['source_health_largest'] = summary['largest_change_dimension'] == 'source_health'
     except (OSError, ValueError, TypeError, KeyError, RecursionError):
@@ -109,7 +135,12 @@ def record(repo, directory, result):
                 return 'LOCAL_ONLY'
             payload = json.dumps(report, allow_nan=False, separators=(',',':')).encode()
             if len(payload) > 2048:
-                return 'LOCAL_ONLY'
+                # Preserve the original bounded report when new optional detail grows.
+                for key in ('source_errors','detail_hints','recovery'):
+                    latest.pop(key, None)
+                payload = json.dumps(report, allow_nan=False, separators=(',',':')).encode()
+                if len(payload) > 2048:
+                    return 'LOCAL_ONLY'
             subprocess.run(['rclone','rcat','gdrive:TCG_Grader_Sync/receipts/'+NAME,
                             '--retries','1','--low-level-retries','1','--timeout','8s'],
                            input=payload, capture_output=True, check=True, timeout=15)
