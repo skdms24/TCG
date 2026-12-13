@@ -33,6 +33,25 @@ def evidence():
         old_manifest["files"][name] = manifest_entry(after)
         reviewed[name] = before["sha256"], raw, after
     assert old_manifest == checked_manifest(regular(candidate, MANIFEST)[0])
+    # Pin the complete reviewed UI + regression tree and its single parent.
+    base = "26f40f73801569bd5a33146897e97b2642658197"
+    tree = "410eb5d48af8df53f151e8b2c90ac481b9fa01f4"
+    git("merge-base", "--is-ancestor", candidate, base)
+    history = git("log", "--ancestry-path", "--format=%H %T %P", base + "..HEAD")
+    [ui] = [row.split()[0] for row in history.decode().splitlines()
+            if row.split()[1:] == [tree, base]]
+    changed = git("diff", "--name-only", "-z", "--no-renames", base, ui)
+    assert set(changed.decode().split("\0")) == PATHS | {MANIFEST, ""}
+    prior = checked_manifest(regular(base, MANIFEST)[0])
+    for name in sorted(PATHS):
+        original, previous, pin = reviewed[name]
+        assert regular(base, name)[0] == previous
+        assert prior["files"][name] == manifest_entry(pin)
+        raw, after = regular(ui, name)
+        prior["files"][name] = manifest_entry(after)
+        reviewed[name] = original, raw, after
+    prior["generated_at"] = "2026-12-13T15:00:29+00:00"
+    assert prior == checked_manifest(regular(ui, MANIFEST)[0])
     return reviewed
 
 
