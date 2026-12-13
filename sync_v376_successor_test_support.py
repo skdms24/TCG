@@ -4918,7 +4918,7 @@ def _preserve_image_rotation(visible, source, paths):
     if not wanted or len(set(visible)) != len(visible) or ROOT.resolve() != checkout:
         return visible
     try:
-        boundary = V654_PROOF['candidate_commit'] if source == V652_PROOF['candidate_commit'] else source
+        boundary = V654_PROOF['candidate_commit'] if source in (V652_PROOF.get('candidate_commit'), V653_PROOF.get('candidate_commit')) else source
         if boundary != source:
             _git_validation_output(['git','merge-base','--is-ancestor',source,boundary],cwd=ROOT,timeout=20)
             wanted = {p for p in wanted if regular(source,p) == regular(boundary,p)}
@@ -4929,7 +4929,10 @@ def _preserve_image_rotation(visible, source, paths):
 
 
 def preserve_reviewed_v658_scope(visible,source,head='HEAD'):
-    if source and source == V658_PROOF.get('candidate_commit') and head == 'HEAD':
+    if head == 'HEAD' and source and source in (
+            V653_PROOF.get('candidate_commit'), V654_PROOF.get('candidate_commit'),
+            V655_PROOF.get('candidate_commit'), V656_PROOF.get('candidate_commit'),
+            V657_PROOF.get('candidate_commit'), V658_PROOF.get('candidate_commit')):
         from execution.photo_rotation_successor_20261211 import PATHS, LIBRARY
         visible = _preserve_image_rotation(visible, source, PATHS | {LIBRARY})
     visible=preserve_reviewed_v995_ui_event_scope(visible,source,head)
