@@ -565,6 +565,21 @@ class FactsTests(unittest.TestCase):
         self.addCleanup(lambda:delattr(auto._BUDGET_CONTEXT,'current'))
         return calls
 
+    def test_exact_refresh_fills_rarity_and_separates_unverified_printing(self):
+        row=self.rows()[0]
+        budget=self.budget()
+        self.install_fetch(budget,lambda url: {'id':'hgss4','name':'Triumphant'} if '/sets/' in url else dict(detail(),rarity='Holo Rare'))
+        facts.collect(auto,self.store,library._load(self.store)['items'],budget,threading.Event(),now=NOW)
+        row['card_metadata']=library._load(self.store)['items'][0]['card_metadata']
+        self.assertEqual(row['card_metadata']['rarity'],'Holo Rare')
+        self.assertNotIn('printing',row['card_metadata'])
+        row['work_items']=[dict(action='ENRICH_EXACT_METADATA',fields=['printing']),dict(action='VERIFY_EXACT_IDENTITY')]
+        page=view.render(facts.attach([row],self.store)[0],'')
+        self.assertIn('출처 카드번호 일치',page)
+        self.assertNotIn('카드정보 보완 필요',page)
+        self.assertIn('상품자료와 카드 대조 필요',page)
+        self.assertEqual(len(row['work_items']),2)
+
     def test_complete_existing_metadata_is_revisited_in_same_persisted_request_budget(self):
         self.photo();records=library._load(self.store)['items'];budget=self.budget()
         original=library.get_image(records[0]['id'])

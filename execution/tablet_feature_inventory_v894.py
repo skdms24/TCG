@@ -28,7 +28,9 @@ class Inventory(HTMLParser):
             self.heading[1]['label']=' '.join(''.join(self.heading[2]).split())[:240];self.heading=None
         if tag in ('section','details') and self.stack and self.stack[-1]['tag']==tag:
             child=self.stack.pop()
-            if self.stack and not self.stack[-1]['label'] and child['label']:self.stack[-1]['label']=child['label']
+            if self.stack and not self.stack[-1]['label'] and child['label']:
+                parent = self.stack[-1]
+                parent['label'] = '코드 자동검증 대시보드' if parent['id'] == 'v31testdashboard' else child['label']
 
 
 def inventory(document):

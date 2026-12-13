@@ -58,15 +58,33 @@ function releaseState(row){
 }
 // A dated listing is a recent market signal, not proof of a completed trade.
 const RECENT_MARKET_DAYS=14;
-function recentVerifiedMarketSignal(row){
- if(!priced(row)||daysOld(row?.market_observed_at||row?.source_date)>RECENT_MARKET_DAYS)return false;
+function healthyMarketSource(row){
  if(String(row?.link_status||'').trim()!=='정상')return false;
  try{
   const url=new URL(String(row?.source||''));
   return url.protocol==='https:'&&!url.username&&!url.password&&(!url.port||url.port==='443');
  }catch(_){return false}
 }
-function marketTradingSet(entries){const set=new Set();for(const [k,v] of Object.entries(entries||{})){if(assetOfKey(k)!=='BOX'||!recentVerifiedMarketSignal(v))continue;set.add(uniqueKey(countryOfKey(k),nameOfKey(k)))}return set}
+function recentVerifiedMarketSignal(row){
+ return priced(row)&&daysOld(row?.market_observed_at||row?.source_date)<=RECENT_MARKET_DAYS&&healthyMarketSource(row);
+}
+function boxEvidenceKey(country,name,game){
+ if(typeof country!=='string'||!country.trim()||typeof name!=='string'||!name.trim()
+    ||typeof game!=='string'||!game.trim())return null;
+ return JSON.stringify([country,name.trim().toLowerCase(),game.trim()]);
+}
+function marketTradingSet(entries,accept=()=>true){
+ const set=new Set();
+ for(const [k,v] of Object.entries(entries||{})){
+  if(assetOfKey(k)!=='BOX'||!recentVerifiedMarketSignal(v))continue;
+  const country=countryOfKey(k),name=nameOfKey(k);
+  if(v?.game!=null&&typeof v.game!=='string')continue;
+  // A legacy row without a game can match only one unambiguous catalog game.
+  const game=marketGame(country,name,v),key=boxEvidenceKey(country,name,game);
+  if(key&&accept(country,game))set.add(key);
+ }
+ return set;
+}
 
 function ensureGameToolbar(){
  const section=$('box12section');const tabs=section?.querySelector('.box-kb-tabs');if(!section||!tabs)return null;
@@ -128,7 +146,7 @@ function updateBoxFilterState(){
  state.textContent=`${gameLabel(selectedGame)} · ${label}`;
 }
 function renderBoxKnowledgeSafe(){try{if(typeof window.renderBoxKnowledge==='function')window.renderBoxKnowledge()}catch(_){}}
-function passesTab(row,trading){if(activeTab==='ALL')return true;const key=uniqueKey(row.country,row.name);if(activeTab==='TRADING')return trading.has(key);const state=releaseState(row);return activeTab==='UPCOMING'?state==='UPCOMING':state==='RELEASED'}
+function passesTab(row,trading){if(activeTab==='ALL')return true;if(activeTab==='TRADING'){const key=boxEvidenceKey(row.country,row.name,row.game);return key!==null&&trading.has(key)}const state=releaseState(row);return activeTab==='UPCOMING'?state==='UPCOMING':state==='RELEASED'}
 function applyTabFilter(){
  const list=$('box12');if(!list)return;
  const rows=catalogRowsForCountry();const trading=marketTradingSet(marketCache.entries||{});const kids=[...list.querySelectorAll('.box-kb-card')];
@@ -150,9 +168,10 @@ function applyTabFilter(){
 async function refreshStatsOnly(){
  if(!ensureUi())return;
  const country=currentCountry();const catalog=getCatalog();const entries=marketCache.entries||{};const inCountry=c=>countryMatches(country,c);
- const released=new Set(),upcoming=new Set(),trading=new Set(),images=new Set(),base=new Set();
+ const released=new Set(),upcoming=new Set(),images=new Set(),base=new Set();
+ const trading=marketTradingSet(entries,(c,game)=>inCountry(c)&&(selectedGame==='ALL'||game===selectedGame));
  for(const x of catalog){const c=x.country||'';if(!inCountry(c)||!gameMatches(x))continue;const k=uniqueKey(c,x.name);base.add(k);const st=releaseState(x);if(st==='RELEASED')released.add(k);if(st==='UPCOMING')upcoming.add(k);if(validImage(x.boxImage))images.add(k);}
- for(const [key,v] of Object.entries(entries)){if(assetOfKey(key)!=='BOX')continue;const c=countryOfKey(key);if(!inCountry(c)||!gameMatches(v))continue;const k=uniqueKey(c,nameOfKey(key));if(recentVerifiedMarketSignal(v))trading.add(k);const st=releaseState(v);if(st==='RELEASED')released.add(k);if(st==='UPCOMING')upcoming.add(k);if(validImage(v?.image_url))images.add(k);}
+ for(const [key,v] of Object.entries(entries)){if(assetOfKey(key)!=='BOX')continue;const c=countryOfKey(key);if(!inCountry(c)||!gameMatches(v))continue;const k=uniqueKey(c,nameOfKey(key));const st=releaseState(v);if(st==='RELEASED')released.add(k);if(st==='UPCOMING')upcoming.add(k);if(validImage(v?.image_url))images.add(k);}
  $('boxStatReleased').textContent=`${released.size}개`;$('boxStatTrading').textContent=`${trading.size}개`;$('boxStatUpcoming').textContent=`${upcoming.size}개`;$('boxStatImages').textContent=`${images.size}개`;
  const label=countryLabel(country);const labelGame=gameLabel(selectedGame);const note=$('boxStatNote');if(note)note.textContent=`${labelGame} · ${label} 기준 · 출시/예정은 확인된 출시일로 구분하고 최근 시세는 최근 14일 내 관측일·HTTPS 원문·정상 링크를 확인한 BOX만 집계합니다. 현재 확인 가능한 기본 목록 ${base.size}개.`;
 }
@@ -217,11 +236,10 @@ function watchPoints(row){
  if(!row)return 0;
  // "판매·출시 확인 중" and partial/unconfirmed claims are not verified sales.
  const status=String(row.sale_status||'').trim();
- let score=/^(?:거래중|판매중)$/.test(status)?12:0;
  // This is an activity observation, not a completed-sale proof.
  const age=daysOld(row?.market_observed_at||row?.source_date);
- if(age<=7)score+=8;else if(age<=30)score+=5;else if(age<=90)score+=2;
- return Math.min(20,score);
+ if(age>RECENT_MARKET_DAYS||!healthyMarketSource(row))return 0;
+ return (/^(?:거래중|판매중)$/.test(status)?12:0)+(age<=7?8:5);
 }
 function linkPoints(row){return String(row?.link_status||'').trim()==='정상'?5:0}
 function hotRows(asset){

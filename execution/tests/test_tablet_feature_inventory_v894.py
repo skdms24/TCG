@@ -9,6 +9,9 @@ class MigrationTests(unittest.TestCase):
     def test_all_real_sections_and_controls_preserved(self):
         source=(Path(__file__).resolve().parents[2]/'index.html').read_text()
         before=features.inventory(source);migrated=features.annotate(source);after=features.inventory(migrated)
+        labels = [item['label'] for item in before['items']]
+        self.assertEqual(1, labels.count('✅ 코드 검사기 자동검증 결과 보기'))
+        self.assertIn('코드 자동검증 대시보드', labels)
         self.assertEqual(len(before['items']),len(after['items']))
         self.assertEqual(before['controls'],after['controls'])
         self.assertEqual([i['id'] for i in before['items']],[i['id'] for i in after['items']])

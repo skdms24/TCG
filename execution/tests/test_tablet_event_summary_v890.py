@@ -105,3 +105,45 @@ class EventSummaryTests(unittest.TestCase):
     def test_global_and_asia_events_retained_without_country_substitution(self):
         rows = self.result([dict(BASE, region='GLOBAL'), dict(BASE, region='ASIA')])['rows']
         self.assertEqual({'GLOBAL', 'ASIA'}, {r['region'] for r in rows})
+
+    def test_stored_product_fallback_is_corrected_without_mutating_evidence(self):
+        native = 'STARTER DECK DIGIMON ALYSION Yukinamon [ST-26] Sep. 25, 2026'
+        raw = dict(BASE, game='디지몬 카드게임', region='GLOBAL', category='release',
+                   source='https://world.digimoncard.com/products/deck/st-26/',
+                   name_native=native, name_ko='글로벌 공식 행사 · ' + native,
+                   start_date='2026-12-04', end_date='2026-12-04', claim_deadline='2026-12-04',
+                   link_checked_at='2026-10-08T23:40:15+00:00',
+                   reward='공식 행사 안내에서 참가·입상 보상 확인',
+                   condition='공식 안내의 참가 자격·접수 일정·현장 조건을 확인하세요.')
+        before = copy.deepcopy(raw)
+        now = datetime(2026, 12, 6, tzinfo=timezone.utc)
+        row = project_events({'items': [raw]}, now=now)['rows'][0]
+        self.assertTrue(row['name'].startswith('글로벌 공식 출시 소식 · '))
+        self.assertNotIn('참가', row['reward'] + row['condition'])
+        self.assertEqual('2026-12-04', row['date_label'])
+        self.assertEqual('RECENTLY_ENDED', row['lifecycle'])
+        self.assertEqual('STALE_OFFICIAL', row['evidence_state'])
+        self.assertEqual(raw['source'], row['source'])
+        self.assertEqual(before, raw)
+        recollected = dict(raw, name_ko=row['name'], reward=row['reward'], condition=row['condition'])
+        self.assertEqual(1, len(project_events({'items': [raw, recollected]}, now=now)['rows']))
+        raw.update(name_ko='글로벌 공식 행사 · 운영자가 작성한 상품명',
+                   reward='공식 행사 안내에서 참가·입상 보상 확인 및 한정 프로모 1장',
+                   condition='구매 제한 1인 2개')
+        row = project_events({'items': [raw]}, now=now)['rows'][0]
+        self.assertEqual(raw['name_ko'], row['name'])
+        self.assertEqual(raw['reward'], row['reward'])
+        self.assertEqual(raw['condition'], row['condition'])
+
+    def test_stored_movie_fallback_does_not_change_tracking_or_real_bonus(self):
+        native = '공식 영화 예고편'
+        raw = dict(BASE, category='movie', name_ko='일본 공식 행사 · ' + native,
+                   name_native=native, tracking_only=True, date_precision='unannounced',
+                   reward='관람자 증정 카드 1장',
+                   condition='공식 안내의 참가 자격·접수 일정·현장 조건을 확인하세요.')
+        row = self.result([raw])['rows'][0]
+        self.assertEqual('일본 공식 영화·영상 소식 · ' + native, row['name'])
+        self.assertEqual(raw['reward'], row['reward'])
+        self.assertNotIn('참가', row['condition'])
+        self.assertEqual('TRACKING', row['lifecycle'])
+        self.assertIsNone(row['start_date'])

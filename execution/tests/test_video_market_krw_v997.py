@@ -43,6 +43,37 @@ c.window.tcgMarketFx=undefined;row.row.display='¥1000';output=c.hotColumn('BOX'
 assert.ok(nodes(output).some(x=>x.textContent.includes('원화 환산 대기')));
 ''')
 
+    def test_trade_catalog_price_watch_and_name_do_not_cross_games(self):
+        source = (ROOT / 'index.html').read_text(encoding='utf-8')
+        source = (source[source.index('function groupTradeWatches('):source.index('async function loadPopularitySignals(')]
+                  + source[source.index('function renderTradeCatalog('):source.index('let gradedPriceProfiles')])
+        self.run_js(source, r'''
+const controls=Object.fromEntries(['tradeGame','tradeCatalogCount','tradeCatalogList'].map(id=>[id,node(id)]));
+const key='JP|Shared|BOX',prices={[key]:{game:'ONE PIECE',display:'$100',official_price:'USD 90'}};
+const watch={region:'JP',name:'Shared',asset:'BOX',game:'Pokémon',official_price:'JPY 2000'};
+const catalog=[{country:'JP',name:'Shared',game:'Pokémon',native:'Pkm'},{country:'JP',name:'Shared',game:'ONE PIECE',native:'OP'}];
+const c={document:{getElementById:id=>controls[id]},popularityMarketEntries:prices,marketWatchEntries:new Map(),
+ COUNTRY_BOX_DATA:catalog,gameKorean:{Pokémon:'포켓몬','ONE PIECE':'원피스'},
+ LEARNING_PRICE_DATA:{Shared:{retail:'JPY 5000'}},escapeDisplayText:String,foreignKrw:()=>'',safeExternalUrl:String};
+vm.createContext(c);vm.runInContext(SOURCE,c);
+c.marketWatchEntries=c.groupTradeWatches([watch,{...watch,game:'THIRD',official_price:'JPY 3000'}]);
+assert.equal(c.marketWatchEntries.get(key).length,2);
+controls.tradeGame.value='ONE PIECE';c.renderTradeCatalog();
+assert.match(controls.tradeCatalogCount.textContent,/1건 · 가격확인 1건/);
+assert.match(controls.tradeCatalogList.innerHTML,/USD 90/);
+assert.doesNotMatch(controls.tradeCatalogList.innerHTML,/JPY 2000|JPY 5000/);
+controls.tradeGame.value='Pokémon';c.renderTradeCatalog();
+assert.match(controls.tradeCatalogCount.textContent,/1건 · 가격확인 0건/);
+assert.match(controls.tradeCatalogList.innerHTML,/JPY 2000/);
+assert.doesNotMatch(controls.tradeCatalogList.innerHTML,/USD 90|\$100/);
+delete prices[key].game;c.renderTradeCatalog();
+assert.match(controls.tradeCatalogCount.textContent,/1건 · 가격확인 0건/);
+controls.tradeGame.value='ALL';c.renderTradeCatalog();
+assert.match(controls.tradeCatalogCount.textContent,/3건 · 가격확인 1건/);
+controls.tradeGame.value='THIRD';c.renderTradeCatalog();
+assert.match(controls.tradeCatalogList.innerHTML,/JPY 3000/);
+''')
+
     def test_radar_stale_and_fx_changes_repaint_unchanged_quote(self):
         source = (ROOT / 'tablet_image_library_v1.js').read_text(encoding='utf-8')
         source = source.split('/* v4.7: private US-market opportunity research, no purchase action. */', 1)[1]

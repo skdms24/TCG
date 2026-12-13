@@ -110,7 +110,7 @@ def _valid_report(report):
     for field, key in (("local_catalog", "id"),
                        ("source_catalog", "source_record_id")):
         rows = report.get(field)
-        if not isinstance(rows, list) or len(rows) > MAX_TASKS:
+        if not isinstance(rows, list) or len(rows) > (library.MAX_RECORDS if field == "local_catalog" else MAX_TASKS):
             return False
         ids = set()
         for row in rows:

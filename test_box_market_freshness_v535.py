@@ -19,7 +19,7 @@ class RecentBoxMarketEvidenceV535(unittest.TestCase):
     def test_both_trading_surfaces_and_hot_use_same_gate(self):
         self.assertIn("const RECENT_MARKET_DAYS=14;", self.source)
         self.assertIn("!recentVerifiedMarketSignal(v))continue", self.source)
-        self.assertIn("if(recentVerifiedMarketSignal(v))trading.add(k)", self.source)
+        self.assertIn("const trading=marketTradingSet(entries,", self.source)
         self.assertIn("!recentVerifiedMarketSignal(row))return false", self.source)
         self.assertIn("최근 14일 시세 확인", self.source)
         self.assertNotIn("if(priced(v))trading.add(k)", self.source)
@@ -34,14 +34,14 @@ const priced=v=>{const d=String(v?.display||'').trim();return !!d&&!/가격 확�
 function countryOfKey(k){return String(k||'').split('|')[0]||''}
 function assetOfKey(k){return String(k||'').split('|')[2]||''}
 function nameOfKey(k){return String(k||'').split('|')[1]||''}
-function uniqueKey(c,n){return String(c)+'|'+String(n||'').trim().toLowerCase()}
+function marketGame(country,name,row){return row.game||''}
 """
         cases = """
 function dateAt(delta) {
  const d = new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+delta);
  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 }
-const good={display:'₩63,000',source_date:dateAt(-1),source:'https://pokard.io/',link_status:'정상'};
+const good={game:'Pokémon',display:'₩63,000',source_date:dateAt(-1),source:'https://pokard.io/',link_status:'정상'};
 const examples={
  good:recentVerifiedMarketSignal(good),
  boundary:recentVerifiedMarketSignal({...good,source_date:dateAt(-14)}),
@@ -55,7 +55,7 @@ const examples={
  credentials:recentVerifiedMarketSignal({...good,source:'https://user:pass@pokard.io/'}),
  noPrice:recentVerifiedMarketSignal({...good,display:'가격 확인 중'}),
  noLink:recentVerifiedMarketSignal({...good,source:''}),
- boxOnly:[...marketTradingSet({'KR|fresh|BOX':good,'KR|old|BOX':{...good,source_date:dateAt(-90)},'KR|hit|HIT':good})].join(',')==='KR|fresh',
+ boxOnly:[...marketTradingSet({'KR|fresh|BOX':good,'KR|old|BOX':{...good,source_date:dateAt(-90)},'KR|hit|HIT':good})].join(',')===JSON.stringify(['KR','fresh','Pokémon']),
 };
 console.log(JSON.stringify(examples));
 """

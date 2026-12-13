@@ -14,7 +14,7 @@ class VideoEconomicsTests(unittest.TestCase):
         page = (ROOT / "index.html").read_text(encoding="utf-8")
         names = ["finiteMoney", "normalizeGradePrices", "calculateGradingEconomics",
                  "formatProfit", "renderEconomics", "foreignKrw", "fxTimestampFresh",
-                 "marketAmountKrw"]
+                 "marketAmountKrw", "parseMarketQuote", "convertMarketQuote"]
         # Whole real declarations, including template literals, up to the next declaration.
         parts = []
         for name in names:
@@ -64,6 +64,17 @@ assert.equal(foreignKrw('$20 ~ $10'),'');
 assert.equal(foreignKrw('$10 / €20'),'');
 delete fxRates.EUR_KRW;assert.equal(foreignKrw('€10'),'');
 fxTimestamp='2000-01-01T00:00:00Z';assert.equal(foreignKrw('$10'),'');
+""")
+
+    def test_display_rejects_malformed_ambiguous_or_unbounded_foreign_amounts(self):
+        self.run_js(r"""
+for(const quote of ['$1,,2','BOX $100 / 1팩 $10','$100 / $10',
+ '$10 CAD','$10 ~ 20 ~ 30','$'+'9'.repeat(252),'$100,000,000,000'])
+ assert.equal(foreignKrw(quote),'',quote);
+assert.match(foreignKrw('JPY 1,000'),/₩9,000/);
+assert.match(foreignKrw('¥550/팩 · 10팩 환산 ¥5,500'),/₩49,500/);
+assert.equal(foreignKrw('$4.99 per pack / total €119.76'),'');
+fxRates.USD_KRW='1400';assert.equal(foreignKrw('$10'),'');
 """)
 
     def test_markup_has_no_literal_newline_text_between_scripts(self):

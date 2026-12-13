@@ -1,10 +1,78 @@
 """Real shared-budget collector call, no live requests or server deployment."""
+import json
 import threading
 from unittest.mock import patch
 from execution.tests import test_image_metadata_enrichment as fixtures
 from execution import tablet_unified_runtime_v889 as runtime
 import tablet_image_auto_v2 as auto
 import tablet_image_library_v1 as library
+
+
+class LibraryCapacityTests(fixtures.ImageFixture):
+    def test_full_index_stops_rotation_once_and_keeps_the_unfinished_page(self):
+        index = self.store / 'index.json'
+        library._save_index(self.store, {'version':1, 'items':[]})
+        before = index.read_bytes()
+        batches = [(2,'pokemon|JP',1,'pokemon','JP'), (3,'pokemon|US',1,'pokemon','US')]
+        candidate = dict(self.row, card_metadata={'card_code':'sv1s-001','set_code':'sv1s'})
+        with patch.object(library, 'MAX_INDEX_BYTES', len(before)), \
+             patch.object(auto, '_candidate_batches', return_value=batches), \
+             patch.object(auto, 'candidates_pokemon', return_value=[candidate]*3), \
+             patch.object(auto, 'fetch_binary', return_value=self.png) as download:
+            result = auto.collect_once(self.repo, sleeper=lambda _:None)
+        download.assert_called_once()
+        self.assertTrue(result['storage_blocked'])
+        self.assertTrue(result['deferred'])
+        self.assertEqual(result['saved'], 0)
+        self.assertEqual(result['errors'], 0)
+        self.assertIn('목록 용량', result['issues'][0])
+        state = auto._state(self.store)
+        self.assertEqual(state['next_source_index'], 2)
+        self.assertEqual(state['pages'], {})
+        self.assertEqual(state['completed'], {})
+        self.assertEqual(index.read_bytes(), before)
+        self.assertEqual(list((self.store / 'images').iterdir()), [])
+
+    def test_resume_with_1489_images_and_49_bytes_left_in_legacy_index(self):
+        self.save({'card_code':'sv1s-001','set_code':'sv1s','language':'ja'})
+        index = self.store / 'index.json'
+        original = library._load(self.store)['items'][0]
+        rows = [dict(original, id=f'{i:032x}', source_id=f'pokemon/ja/test-{i:04d}',
+                     name='Card') for i in range(1489)]
+        payload = {'version':1, 'items':rows}
+        library._save_index(self.store, payload)
+        extra, remainder = divmod(1_199_951 - index.stat().st_size, len(rows))
+        self.assertTrue(0 <= extra <= 125)
+        for i, row in enumerate(rows):
+            row['name'] += 'x' * (extra + (i < remainder))
+        library._save_index(self.store, payload)
+        self.assertEqual(index.stat().st_size, 1_199_951)
+        prior_image = library.get_image(rows[0]['id'])
+        candidate = dict(self.row, card_metadata={'card_code':'sv1s-001','set_code':'sv1s'})
+        with patch.object(auto, '_candidate_batches', return_value=[(0,'pokemon|JP',1,'pokemon','JP')]), \
+             patch.object(auto, 'candidates_pokemon', return_value=[candidate]), \
+             patch.object(auto, 'fetch_binary', return_value=self.png) as download:
+            result = auto.collect_once(self.repo, sleeper=lambda _:None)
+            self.assertEqual(result['saved'], 1, result['issues'])
+            self.assertEqual(auto.collect_once(self.repo, sleeper=lambda _:None)['saved'], 0)
+            download.assert_called_once()
+        after = json.loads(index.read_text())['items']
+        self.assertEqual(len(after), 1490)
+        self.assertEqual(after[:-1], rows)
+        self.assertEqual(library.get_image(rows[0]['id']), prior_image)
+        self.assertEqual(library.list_images()['count'], 1490)
+        full = after + [dict(original, id=f'{i:032x}') for i in range(1490, 2500)]
+        library._save_index(self.store, {'version':1, 'items':full})
+        self.assertEqual(library.list_images()['count'], 2500)
+        self.save()
+        self.assertEqual(library.list_images()['count'], 2501)
+        full = library._load(self.store)['items'] + [
+            dict(original, id=f'{i:032x}') for i in range(2501, library.MAX_RECORDS)]
+        library._save_index(self.store, {'version':1, 'items':full})
+        self.assertEqual(library.list_images()['count'], library.MAX_RECORDS)
+        with self.assertRaises(library.LibraryFull):
+            self.save()
+        self.assertEqual(library._load(self.store)['items'], full)
 
 
 class IntegratedCycleTests(fixtures.ImageMetadataTests):

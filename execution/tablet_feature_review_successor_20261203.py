@@ -221,6 +221,20 @@ def validate_feature_review(name, prior_digest=None):
     current_files = load(current_raw)["files"]
     for path in sorted(set(final_pins) - {"integrity_manifest.json"}):
         expected_pin = {key: final_pins[path][key] for key in ("sha256", "bytes")}
+        if path == "box_knowledge_stats.js" and current_files[path] != expected_pin:
+            # Keep the last exact 12/03 predecessor pinned. Only the separately
+            # attested game-qualified BOX trading repair may replace its bytes.
+            from execution.feature_fix_successor_20261205 import reviewed_fix_paths
+            assert pinned(previous, path, final_pins[path]) == reviewed[path]
+            assert reviewed_fix_paths([path], source=previous) == [path], "unreviewed BOX descendant"
+            continue
+        if path in {"index.html", "execution/tests/test_video_economics_v997.py"} and current_files[path] != expected_pin:
+            from execution import tablet_audit_successor_20261206 as audit
+            # Never use the production checkout's evidence for another repository.
+            assert ROOT.resolve() == audit.prior.ROOT.resolve(), "feature manifest pin changed in another checkout"
+            assert pinned(previous, path, final_pins[path]) == reviewed[path]
+            assert audit.validate_audit_descendant(path, reviewed[path])
+            continue
         assert current_files[path] == expected_pin, "feature manifest pin changed"
         live(path, reviewed[path])
     from execution.csp_validation_cache import assert_csp_bytes

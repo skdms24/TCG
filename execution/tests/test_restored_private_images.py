@@ -137,6 +137,65 @@ document.hidden=true;const before=requests;watch.fn();await tick();assert.equal(
         result=subprocess.run(['node','-e',script,str(source)],capture_output=True,text=True,timeout=15)
         self.assertEqual(result.returncode,0,result.stderr)
 
+    def test_actual_ui_unlocks_retry_without_hiding_manual_error(self):
+        import shutil, subprocess
+        if not shutil.which('node'):self.skipTest('Node.js required for actual UI behavior')
+        source=Path(__file__).resolve().parents[2]/'tablet_image_auto_v2.js'
+        script=r"""
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const nodes=[],timers=[];
+class El {
+  constructor(tag){this.tag=tag;this.style={};this.disabled=false;this.handlers={};nodes.push(this)}
+  append(){} prepend(){} setAttribute(){} querySelector(){return null;}
+  addEventListener(type,fn){this.handlers[type]=fn}
+  click(){if(!this.disabled)return this.handlers.click?.()}
+}
+const wrap=new El('wrap');let requests=0,offline=false,job={},hold=null,timeout=null;
+const document={hidden:false,getElementById:id=>id==='tcgImageLibraryV1'?wrap:null,
+ createElement:tag=>new El(tag),createTextNode:()=>({}),dispatchEvent(){}};
+const ok=body=>({ok:true,json:async()=>({ok:true,...body})});
+const fail=async()=>{throw Error('offline')};
+const fetch=async(url,opt)=>{
+  if(url.endsWith('auto-status'))return offline?fail():ok({job,last_result:{saved:999},auto_enabled:false});
+  assert.ok(url.endsWith('auto-start'));requests++;
+  if(requests<=2)return fail();
+  if(requests===4)return new Promise(resolve=>{hold=resolve});
+  if(requests===5)return new Promise((resolve,reject)=>{
+    opt.signal.addEventListener('abort',()=>reject(opt.signal.reason),{once:true});
+  });
+  return ok({accepted:true});
+};
+const sandbox={document,fetch,Event,AbortSignal:{timeout(ms){
+ assert.equal(ms,10000);const c=new AbortController();
+ timeout=()=>c.abort(new DOMException('fixture timeout','TimeoutError'));return c.signal;
+}},setTimeout,clearTimeout,
+ setInterval:(fn,ms)=>{timers.push({fn,ms});return timers.length},clearInterval(){}};
+vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),sandbox);
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+(async()=>{
+ await tick();
+ const start=nodes.find(n=>n.tag==='button'),stop=nodes.filter(n=>n.tag==='button')[1];
+ const messages=()=>nodes.map(n=>n.textContent||'').join('\n');
+ const watch=timers.find(t=>t.ms===5000);
+ offline=true;
+ await start.click();assert.equal(start.disabled,false,'retry after first network failure');
+ watch.fn();await tick();assert.match(messages(),/시작 실패/);
+ await start.click();assert.equal(requests,2);assert.equal(start.disabled,false);
+ offline=false;
+ await start.click();assert.equal(start.disabled,false,'immediate completion must restore Start');
+ assert.equal(stop.disabled,true);
+ const pending=start.click();assert.equal(start.disabled,true);start.click();assert.equal(requests,4);
+ hold(ok({accepted:true}));await pending;assert.equal(start.disabled,false);
+ const stalled=start.click();assert.equal(start.disabled,true);timeout();await stalled;
+ assert.equal(start.disabled,false);assert.match(messages(),/응답 시간 초과/);
+ job={running:false,started_at:'now',finished_at:'later',saved:2,errors:1,error_class:'OSError'};
+ watch.fn();await tick();assert.match(messages(),/수집 실패/);
+ assert.match(messages(),/최근 2장 저장/);assert.doesNotMatch(messages(),/999장/);
+})().catch(err=>{console.error(err);process.exitCode=1;});
+"""
+        result=subprocess.run(['node','-e',script,str(source)],capture_output=True,text=True,timeout=15)
+        self.assertEqual(result.returncode,0,result.stderr)
+
     def test_partial_page_is_resumed_instead_of_losing_uncollected_cards(self):
         row={'key':'pokemon/ja/a','provider':'TCGdex','game_id':'pokemon','region':'JP','kind':'CARD',
              'name':'Fixture SV1S-001','url':'https://assets.tcgdex.net/ja/a/low.webp','source':'https://api.tcgdex.net/v2/ja/cards'}

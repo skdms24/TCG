@@ -166,12 +166,35 @@ PROMO_SYNC_SOURCES = frozenset((
 @head_validation_request()
 @live_request
 def reviewed_promo_date_paths(paths, *, source, reader, current):
-    """Cover the exact event successor only; never hide another watched path."""
+    """Cover only exact event descendants with an unchanged watched preimage."""
     import json
     name = 'update_promo_events.py'
+    summary = 'execution/tablet_event_summary_v890.py'
     paths = list(paths)
+    covered = set()
+    browser = 'verify_browser_runtime.js'
+    if browser in paths:
+        assert paths.count(browser) == 1, 'duplicate watched verifier'
+        assert source in PROMO_SYNC_SOURCES, 'unreviewed verifier sync source'
+        from execution.browser_ci_repair_successor_20261206 import validate_browser_ci_repair
+        historical = reader('show',source+':'+browser)
+        if current(browser) != historical:
+            assert validate_browser_ci_repair(ROOT,browser,historical)
+            assert current(browser) == reader('show','HEAD:'+browser)
+            covered.add(browser)
+    if summary in paths:
+        assert paths.count(summary) == 1, 'duplicate watched event summary'
+        assert source in PROMO_SYNC_SOURCES, 'unreviewed event sync source'
+        old = EXPECTED['files'][summary]
+        reviewed = pinned(source, summary, old)
+        if current(summary) != reviewed:
+            from execution.event_category_copy_successor_20261206 import BASE, validate_category_copy
+            reader('merge-base', '--is-ancestor', source, BASE)
+            approved,_ = validate_category_copy(ROOT,summary,reviewed)
+            assert approved == current(summary) == reader('show','HEAD:'+summary)
+            covered.add(summary)
     if name not in paths:
-        return set()
+        return covered
     assert paths.count(name) == 1, 'duplicate watched event path'
     assert source in PROMO_SYNC_SOURCES, 'unreviewed event sync source'
     e = PROMO_DATE_EXPECTED
@@ -191,13 +214,13 @@ def reviewed_promo_date_paths(paths, *, source, reader, current):
     manifest = json.loads(manifest_raw)['files']
     current_pins = dict(e['files'])
     current_pins.update(EVENT_REPARTITION_EXPECTED['files'])
-    from execution.registry_cycle_successor_20261128 import SCOPE_LIVE_PINS
-    current_pins[name] = SCOPE_LIVE_PINS[name]
+    # The exact venue/category descendant was just verified by the date chain.
+    current_pins[name] = {'sha256': hashlib.sha256(raw).hexdigest(), 'bytes': len(raw)}
     for path in (name, 'execution/tests/test_promo_event_date_ranges_v1040.py',
                  'execution/tests/test_event_repartition_recovery_20261202.py'):
         reviewed = current_pins[path]
         assert manifest[path] == {'sha256': reviewed['sha256'], 'bytes': reviewed['bytes']}
-    return {name}
+    return covered | {name}
 
 
 @head_validation_request()
@@ -219,6 +242,14 @@ def validate_events_collection_successor(name,prior_digest):
             assert git('show','HEAD:'+path)==current
             from execution.tablet_tool_recovery_successor_20261127 import validate_tablet_tool_recovery
             assert validate_tablet_tool_recovery(path,pin['sha256'],repo=ROOT)
+        elif path=='execution/tablet_event_filters_20261122.py' and current!=reviewed:
+            assert git('show','HEAD:'+path)==current
+            from execution.feature_fix_successor_20261205 import reviewed_fix_paths
+            assert reviewed_fix_paths([path], source=candidate, reader=git) == [path]
+        elif path=='execution/tablet_event_summary_v890.py' and current!=reviewed:
+            from execution.event_category_copy_successor_20261206 import validate_category_copy
+            latest,_=validate_category_copy(ROOT,path,reviewed)
+            assert latest==current
         elif path=='execution/event_retention_20261123.py' and current!=reviewed:
             assert git('show','HEAD:'+path)==current
             from execution.retention_reentry_successor_20261123 import validate_retention_reentry_successor

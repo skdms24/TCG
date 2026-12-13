@@ -57,6 +57,15 @@ class Budget:
     def remaining_seconds(self):
         return max(0,RUN_SECONDS-(self.timer()-self.started))
 
+    def has_run_capacity(self):
+        """Stop rotation only on shared limits. Provider limits still allow peers."""
+        day = self._day()
+        return (self.remaining_seconds() > 0 and self.byte_allowance() > 0
+                and self._count(self.events, 'request') < RUN_REQUESTS
+                and self._count(day, 'request') < DAY_REQUESTS
+                and self._count(self.events, 'image') < RUN_IMAGES
+                and self._count(day, 'image') < DAY_IMAGES)
+
     def can_save(self,provider):
         if self.state['image_provider_cooldowns'].get(provider,0)>self.clock():
             raise Deferred('출처 대기기간 · 재요청 보류')

@@ -193,7 +193,7 @@ function dateAt(delta){
 }
 """
         cases = r"""
-const now=dateAt(-1),base={game:'Pokémon',region:'KR',asset:'BOX',market_observed_at:now,source_date:now};
+const now=dateAt(-1),base={game:'Pokémon',region:'KR',asset:'BOX',market_observed_at:now,source_date:now,source:'https://example.com/item',link_status:'정상'};
 watchCache.items=[
  {...base,name:'OP-17 8BOX',sale_status:'거래중'},
  {...base,name:'OP-17',sale_status:'판매·출시 확인 중'}
@@ -208,6 +208,11 @@ assert.equal(watchPoints(watchCache.items[1]),8,'pending state has no sale point
 assert.equal(watchPoints({...base,sale_status:'판매중·거래확인 중'}),8,'partial claim is pending');
 assert.equal(watchPoints({...base,sale_status:'판매중'}),20,'exact sale status retains activity points');
 assert.equal(watchPoints({...base,sale_status:'거래중'}),20,'exact trading state retains activity points');
+assert.equal(watchPoints({...base,sale_status:'판매중',market_observed_at:'',source_date:'',link_checked_at:now}),0,'link check cannot replace observation');
+assert.equal(watchPoints({...base,sale_status:'거래중',market_observed_at:dateAt(-15)}),0,'old observation cannot earn points');
+assert.equal(watchPoints({...base,sale_status:'판매중',link_status:'네트워크 지연'}),0,'source not verified');
+assert.equal(watchPoints({...base,sale_status:'판매중',source:'http://example.com/item'}),0,'invalid source');
+assert.equal(watchPoints({...base,sale_status:'판매중',market_observed_at:dateAt(-14)}),17,'recent verified watch keeps points');
 const price={display:'₩9,000',source:'https://example.com/items',link_status:'정상',
  market_observed_at:now,source_date:now};
 marketCache.entries={'KR|OP-17 4BOX|BOX':price,'KR|OP-17|BOX':price};

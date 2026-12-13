@@ -70,6 +70,7 @@ def project_events(payload, *, now=None):
         raise ValueError('event row bounds/schema')
     today = now.astimezone(KST).date()
     from execution.event_retention_20261123 import apply_retention
+    from update_promo_events import discovery_display_fields
     visible_payload = apply_retention(payload, today=today)
     active, archive = visible_payload['items'], visible_payload.get('archive_items', [])
     rows, rejected, seen = [], 0, {}
@@ -128,7 +129,9 @@ def project_events(payload, *, now=None):
             label = start.isoformat() if start == end else start.isoformat() + ' ~ ' + end.isoformat()
         media = raw.get('media_type')
         media = media if isinstance(media, str) and media in {'streaming_series', 'theatrical_film'} else None
-        row = {'name': name, 'game': game, 'region': region, 'category': category,
+        display = discovery_display_fields(raw)
+        display_name = _text(display.get('name_ko')) or name
+        row = {'name': display_name, 'game': game, 'region': region, 'category': category,
                'source': source or None, 'source_checked_at': checked.isoformat() if checked else None,
                'evidence_state': evidence, 'lifecycle': lifecycle,
                'start_date': start.isoformat() if start and not partial_date else None,
@@ -136,10 +139,11 @@ def project_events(payload, *, now=None):
                'claim_deadline': claim.isoformat() if claim and not partial_date else None,
                'date_label': label, 'date_precision': precision, 'media_type': media,
                'lineage_id': lineage or None, 'tracking_only': tracking,
-               'reward': _text(raw.get('reward'), 700), 'condition': _text(raw.get('condition'), 1000),
+               'reward': _text(display.get('reward', raw.get('reward')), 700),
+               'condition': _text(display.get('condition', raw.get('condition')), 1000),
                'archived': archived or lifecycle == 'ARCHIVED'}
         # Mirrors/repeated snapshots of the same announcement are one row/lineage.
-        key = (game, region, category, name.casefold(), lineage)
+        key = (game, region, category, display_name.casefold(), lineage)
         if key in seen:
             previous = seen[key]
             prior = _time(previous.get('source_checked_at'))

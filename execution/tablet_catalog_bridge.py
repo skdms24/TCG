@@ -272,7 +272,7 @@ def build_report(repo):
         for code in s['product_codes']:index[(s['game_id'],s['region'],s['kind'],code)].add(s['source_record_id'])
     for image in images:
         for code in image['product_codes']:reverse[(image['game_id'],image['region'],image['kind'],code)].add(image['id'])
-    source_map={s['source_record_id']:s for s in sources};matches=[];gaps=[];linked_sources=set();priority=Counter();ambiguous=0;metadata_gaps=0
+    source_map={s['source_record_id']:s for s in sources};matches=[];gaps=[];linked_sources=set();priority=Counter();ambiguous=0;metadata_gaps=0;outcomes=Counter()
     for image in images:
         metadata_missing=image.get('missing_metadata_fields',[])
         if metadata_missing:metadata_gaps+=1
@@ -289,6 +289,7 @@ def build_report(repo):
                             'region':image['region'],'kind':image['kind'],'catalog_kind':s['kind'],
                             'catalog_name':s['name'],'source_record_id':s['source_record_id'],'match':'CODE_MATCH'})
             linked_sources.add(s['source_record_id'])
+            outcomes['LINKED']+=1
             if metadata_missing:
                 gaps.append({'direction':'IMAGE_NEEDS_METADATA','image_id':image['id'],'game_id':image['game_id'],
                              'region':image['region'],'kind':image['kind'],'name':image['name'],
@@ -297,6 +298,17 @@ def build_report(repo):
                              'auto_download':False,'requires_verified_identity':True})
         else:
             reason='DATASET_INCOMPLETE' if errors or truncated else variant_gap if variant_gap else 'SOURCE_RECHECK_REQUIRED' if len(refs)==1 and source_map[next(iter(refs))]['source_health']!='HEALTHY' else 'AMBIGUOUS_CODE' if refs else 'NO_EXACT_IDENTIFIER_MATCH'
+            # Keep the legacy queue reasons, but give the read-only status
+            # mutually exclusive counts over all photos (before queue clipping).
+            if reason=='DATASET_INCOMPLETE': outcome=reason
+            elif not keys: outcome='MISSING_IDENTIFIER'
+            elif not refs: outcome=reason
+            elif len(refs)>1: outcome='MULTIPLE_SOURCE_CANDIDATES'
+            elif variant_gap: outcome=variant_gap
+            elif reason=='SOURCE_RECHECK_REQUIRED': outcome=reason
+            elif not unique_images: outcome='DUPLICATE_LOCAL_IDENTIFIER'
+            else: outcome='SOURCE_IDENTIFIER_SET_MISMATCH'
+            outcomes[outcome]+=1
             if refs:ambiguous+=1
             gaps.append({'direction':'IMAGE_NEEDS_METADATA','image_id':image['id'],'game_id':image['game_id'],
                          'region':image['region'],'kind':image['kind'],'name':image['name'],'product_codes':image['product_codes'],
@@ -312,6 +324,7 @@ def build_report(repo):
         priority[(s['game_id'],s['region'])]+=1
     summary={'catalog_records_analyzed':len(sources),'catalog_records_scanned':len(sources),
              'local_files_present':len(images),'local_all_photos':total,'auto_linked':len(matches),
+             'photo_link_outcomes':dict(sorted(outcomes.items())),
              'image_backed_card_records':sum(x['kind'] in ('CARD','PROMO') for x in images),
              'image_backed_product_records':sum(x['kind'] not in ('CARD','PROMO') for x in images),
              'catalog_to_image_gaps':len(sources)-len(linked_sources),'image_to_catalog_gaps':len(images)-len(matches),'card_metadata_gaps':metadata_gaps,

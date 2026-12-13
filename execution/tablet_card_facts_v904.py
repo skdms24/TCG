@@ -16,8 +16,8 @@ from urllib.parse import quote
 import tablet_image_library_v1 as library
 
 FILE = 'card_provider_facts_v904.json'
-MAX_BYTES = 8_000_000
-MAX_ITEMS = 4000
+MAX_BYTES = 12_000_000
+MAX_ITEMS = 5500
 MAX_REQUESTS = 8
 LOCK = threading.RLock()
 URL = re.compile(r'https://api\.tcgdex\.net/v2/(en|ja|zh-tw)/(cards|sets)/([A-Za-z0-9_.-]{1,90}(?:%2B[A-Za-z0-9_.-]{0,90})?)')
@@ -386,6 +386,15 @@ def collect(auto, root, records, budget, stop, *, now=None):
             if normalized is None: raise ValueError('exact card detail missing')
             metadata=row.get('card_metadata',{})
             if metadata.get('set_code') and metadata['set_code']!=normalized['set_id']: raise ValueError('stored card set conflict')
+            # Reuse this exact, metered response. Never infer a photo finish from variants.
+            fields=auto._metadata(card_code=ident,language=locale,set_code=normalized['set_id'],
+                                  card_number=normalized['card_number'],set_name=normalized['set_name'],
+                                  rarity=detail.get('rarity'))
+            if any(k in metadata and metadata[k]!=v for k,v in fields.items()):
+                raise ValueError('stored card detail conflict')
+            if root==library.storage_root() and any(k not in metadata for k in fields):
+                library.get_image(row['id'])
+                library.enrich_auto_metadata(row['id'],'TCGdex',row['source_id'],fields)
             observe(url,detail,root,now=now)
             result['saved']+=1;result['pending']-=1
             set_id=normalized['set_id'];set_key=locale+'/sets/'+set_id

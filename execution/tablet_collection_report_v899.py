@@ -16,6 +16,7 @@ import time
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
+import tablet_image_library_v1 as library
 from safe_runtime import reject_nonstandard_json, unique_json_object
 from tcg_game_registry import load_registry
 from execution.tablet_collection_receipt_v901 import summarize, startup_revision
@@ -229,7 +230,7 @@ def _auto(data, known_pairs, current_revision=None, declared_pairs=None):
 
 def _inventory(data):
     items = data.get('items')
-    if not isinstance(items, list) or len(items) > 2500:
+    if not isinstance(items, list) or len(items) > library.MAX_RECORDS:
         raise SnapshotError('SCHEMA')
     present, nonempty, invalid = Counter(), 0, 0
     for row in items:
@@ -251,7 +252,7 @@ def _inventory(data):
 
 def _projection(data):
     rows = data.get('unified_catalog')
-    if not isinstance(rows, list) or len(rows) > 4000:
+    if not isinstance(rows, list) or len(rows) > 7000:
         raise SnapshotError('SCHEMA')
     actions, links, tasks = Counter(), Counter(), 0
     for row in rows:

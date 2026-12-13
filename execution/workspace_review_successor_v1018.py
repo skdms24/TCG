@@ -13,6 +13,20 @@ EXPECTED={'schema': 'tcg-workspace-review/v1018', 'baseline_commit': '19bf209fc6
 @head_validation_request()
 @live_request
 def validate_workspace_review_v1018(name, prior_digest=None):
+    if name in ('execution/tablet_entity_store_v892.py', 'execution/tablet_image_reciprocity_v887.py',
+                'execution/tablet_collection_report_v899.py', 'execution/tablet_card_view_v904.py',
+                'execution/tablet_card_facts_v904.py'):
+        from execution.photo_rotation_successor_20261211 import EXPANDED_BASE, regular, validate_capacity
+        original = regular('ba5f53c49c20378923b7d48af1380f31930af6c3', name)
+        assert original == regular(EXPANDED_BASE, name)
+        assert hashlib.sha256(original).hexdigest() == prior_digest
+        return validate_capacity()
+    if name == 'execution/tablet_feature_inventory_v894.py':
+        from execution.photo_rotation_successor_20261211 import BASE, PATHS, regular, reviewed_rotation_paths
+        source = 'ba5f53c49c20378923b7d48af1380f31930af6c3'
+        assert regular(source, name) == regular(BASE, name)
+        assert hashlib.sha256(regular(source, name)).hexdigest() == prior_digest
+        return reviewed_rotation_paths(PATHS, source=source) == PATHS
     if name == 'execution/tablet_unified_runtime_v889.py':
         # A single reviewed successor; all older workspace siblings remain pinned.
         assert prior_digest == '88ab3ecff5840077a4e0e1ca117c7f2490068a65e2c929f56df82c0e7e1343e6'
@@ -71,6 +85,9 @@ def validate_workspace_review_v1018(name, prior_digest=None):
             # A later price-parser correction requires its exact descendant proof.
             from execution.tablet_feature_review_successor_20261203 import validate_feature_review
             assert validate_feature_review(path, prior_digest=pin['sha256'])
+        elif path=='verify_browser_runtime.js' and read_live(current)!=raw:
+            from execution.browser_ci_repair_successor_20261206 import validate_browser_ci_repair
+            assert validate_browser_ci_repair(ROOT, path, raw)
         else:
             assert read_live(current)==raw==git('show','HEAD:'+path)
     for path in ('main','.github/tablet-autonomy/workspace_restore_v1017.json','.github/tablet-autonomy/deployment_repairs_successor_v1001.json'):

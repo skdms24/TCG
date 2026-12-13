@@ -74,7 +74,9 @@ class EditionFxFailClosedV328Tests(unittest.TestCase):
         self.assertIn('document.querySelectorAll(".krw-converted")',html)
         self.assertIn('document.addEventListener("visibilitychange"',html)
         self.assertIn('window.addEventListener("focus"',html)
-        self.assertIn('if(!fxTimestampFresh(fxTimestamp)',html)
+        # Conversion may delegate freshness to the shared quote helper. The
+        # browser runtime suite exercises missing, failed, fresh and expired FX.
+        self.assertIn('fxTimestampFresh(fxTimestamp)?fxRates[currency+"_KRW"]:0',html)
         self.assertIn('fxTimestamp=stamp;scheduleFxExpiry();result.ok=true;',html)
         self.assertIn('fxTimestamp="";clearFxConversionDisplay();result.errors.push("환율자료")',html)
         self.assertIn('normalizeEditionLanguage',browser)

@@ -25,7 +25,7 @@ from collection_job_contract import COLLECTION_JOBS
 from safe_runtime import (
     atomic_write_bytes, atomic_write_json, atomic_write_text,
     bounded_float as _safe_float, bounded_int as _safe_int,
-    diagnostic_exception, safe_read_bytes, safe_read_text,
+    diagnostic_exception, env_int, safe_read_bytes, safe_read_text,
 )
 
 ROOT = Path(__file__).resolve().parent
@@ -78,6 +78,9 @@ def _run_managed_process(cmd, *, cwd, timeout, env=None):
     This prevents timed-out precollectors/integration helpers from remaining alive
     and writing JSON after the parent job already restored last-good data.
     """
+    if env is not None and "TCG_HTTP_TIMEOUT" in env and "TCG_HTTP_TIMEOUT" in os.environ:
+        planned = int(env["TCG_HTTP_TIMEOUT"])
+        env = dict(env, TCG_HTTP_TIMEOUT=str(env_int("TCG_HTTP_TIMEOUT", planned, 1, planned)))
     kwargs={"cwd":cwd,"stdout":subprocess.PIPE,"stderr":subprocess.PIPE,"text":True,"env":env}
     if os.name == "nt":
         kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
