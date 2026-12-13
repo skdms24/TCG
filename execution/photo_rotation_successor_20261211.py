@@ -99,6 +99,16 @@ def validate_capacity():
 @live_request
 def reviewed_rotation_paths(paths, *, source):
     """Return only requested paths at exact reviewed bytes."""
+    metadata = set(paths) & {'execution/tablet_image_metadata_repair.py',
+                             'execution/tests/test_metadata_repair_v654.py'}
+    if metadata and source in SOURCES:
+        from sync_v376_successor_test_support import _partial_set_evidence
+        parent = '26f40f73801569bd5a33146897e97b2642658197'
+        git('merge-base', '--is-ancestor', source, parent)
+        for path in metadata:
+            assert regular(source, path) == regular(parent, path), path
+        assert _partial_set_evidence()
+        return metadata | reviewed_rotation_paths(set(paths)-metadata, source=source)
     if SUPERVISOR in paths and source in SOURCES and source not in BEFORE_SUPERVISOR:
         validate_diagnostics(source)
         return {SUPERVISOR} | reviewed_rotation_paths(set(paths)-{SUPERVISOR}, source=source)

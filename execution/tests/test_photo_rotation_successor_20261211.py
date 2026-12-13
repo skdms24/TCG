@@ -44,3 +44,20 @@ class PhotoRotationSuccessorTests(unittest.TestCase):
             return value + b"\n" if (ref, path) == (source, "tablet_image_auto_v2.py") else value
         with patch.object(proof, "regular", changed), self.assertRaisesRegex(AssertionError, "preimage"):
             proof.reviewed_rotation_paths(proof.PATHS, source=source)
+
+    def test_partial_metadata_only_exact_descendants(self):
+        names = {'execution/tablet_image_metadata_repair.py',
+                 'execution/tests/test_metadata_repair_v654.py'}
+        source = 'e5875ab638db531dbc805fa2967c236840afdfe9'
+        check = entry.reviewed_photo_link_outcome_paths
+        self.assertEqual(names, check(names | {'unknown.py'}, source=source))
+        self.assertEqual(set(), check(names, source=proof.BASE))
+        for name in names:
+            self.assertEqual({name}, check([name], source=source))
+            original = Path.read_bytes
+            def tamper(path):
+                value = original(path)
+                return value+b'# changed' if path==entry.ROOT/name else value
+            with patch.object(Path,'read_bytes',tamper):
+                with self.assertRaises(AssertionError):
+                    check(names, source=source)
