@@ -1,4 +1,5 @@
 """Repair old metadata without revisiting its catalogue page or image download."""
+import time
 import hashlib
 import threading
 from unittest.mock import patch
@@ -96,3 +97,28 @@ class MetadataRepairTests(fixtures.ImageMetadataTests):
     def test_repair_dependency_is_in_verified_runtime_delivery(self):
         import tablet_runtime_manifest as manifest
         self.assertIn("execution/tablet_image_metadata_repair.py", manifest.ACTIVE_RUNTIME_FILES)
+
+    def run_partial(self, detail):
+        return self.run_repair({}, detail, now=time.time()+repair.RETRY_SECONDS+1)
+
+    def test_partial_set_enriched_only_after_exact_match(self):
+        self.save(dict(self.row['card_metadata'],set_code='sv1s'))
+        self.run_repair({}, {}, now=time.time())[1].assert_not_called()
+        before=library._load(self.store)['items'][0]
+        result,fetch=self.run_partial(dict(id='sv1s-001',localId='001',set={'id':'sv1s','name':'Verified'}))
+        self.assertEqual(1,result['enriched'])
+        after=library._load(self.store)['items'][0]
+        self.assertEqual(before['sha256'],after['sha256'])
+        self.assertEqual('Verified',after['card_metadata']['set_name'])
+        self.assertEqual('001',after['card_metadata']['card_number'])
+        self.run_partial({})[1].assert_not_called()
+
+    def test_partial_set_does_not_infer_or_overwrite(self):
+        self.save(dict(self.row['card_metadata'],set_name='Verified'))
+        for entry in ({'id':'wrong','name':'Other'}, {'id':'sv1s'}, {'name':'Verified'}):
+            result,fetch=self.run_partial(dict(id='sv1s-001',set=entry))
+            fetch.assert_called_once()
+            self.assertEqual(0,result['enriched'])
+            self.assertNotIn('set_code',library._load(self.store)['items'][0]['card_metadata'])
+        result,_=self.run_partial(dict(id='sv1s-001',set={'id':'sv1s','name':'Verified'}))
+        self.assertEqual(1,result['enriched'])

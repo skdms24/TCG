@@ -1,4 +1,5 @@
 """Repair exact-ID private image metadata independently of catalogue pagination."""
+from datetime import datetime
 import math
 import time
 
@@ -33,8 +34,16 @@ def repair(auto, root, state, records, budget, stop, *, clock=time.time):
         code = source_id[len(prefix):] if isinstance(source_id, str) and source_id.startswith(prefix) else ''
         if (not auto._valid_id(code) or metadata.get('card_code') not in (None, code) or
                 metadata.get('language') not in (None, locale) or
-                metadata.get('set_code') or metadata.get('set_name')):
+                (metadata.get('set_code') and metadata.get('set_name'))):
             continue
+        # Newly collected cards already consumed their detail request this cycle.
+        if metadata.get('set_code') or metadata.get('set_name'):
+            try:
+                added = datetime.fromisoformat(r.get('added_at'))
+                if not added.tzinfo or now - added.timestamp() < RETRY_SECONDS:
+                    continue
+            except (TypeError, ValueError, OSError, OverflowError):
+                continue
         image = root / 'images' / auto.library._image_filename(r)
         if image.is_symlink() or not image.is_file() or image.stat().st_size != r.get('bytes'):
             continue
@@ -54,8 +63,17 @@ def repair(auto, root, state, records, budget, stop, *, clock=time.time):
         row = dict(r, key=r['source_id'], source=r.get('source_url', ''),
                    card_metadata={**r.get('card_metadata', {}), 'card_code': r['source_id'].split('/')[2]})
         try:
+            # Ask the existing exact-ID resolver to independently confirm the
+            # partial set. Never remove data from the persisted record.
+            known = {k: row['card_metadata'][k] for k in ('set_code', 'set_name')
+                     if row['card_metadata'].get(k)}
+            for key in known:
+                row['card_metadata'].pop(key)
             completed = auto._complete_candidate_metadata(row)
             metadata = completed.get('card_metadata', {})
+            if known and (any(metadata.get(k) != v for k, v in known.items())
+                          or not all(metadata.get(k) for k in ('set_code','set_name'))):
+                raise auto.ProviderError('출처 세트 식별값 미확인')
             if not metadata.get('set_code') and not metadata.get('set_name'):
                 raise auto.ProviderError('출처 세트정보 미확인')
             if auto.library.enrich_auto_metadata(r['id'], 'TCGdex', r['source_id'], metadata):
