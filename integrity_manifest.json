@@ -1,7 +1,7 @@
 {
   "version": 2,
   "engine": "v109-card-identity-ocr-learning",
-  "generated_at": "2026-12-06T05:16:12+00:00",
+  "generated_at": "2026-12-13T14:21:18+00:00",
   "files": {
     ".github/workflows/agent-skills-guard.yml": {
       "sha256": "8da53795c2629debb8ff2085b61e2020792d49217429484e37a7177b5bcf642b",
@@ -2952,8 +2952,8 @@
       "bytes": 143470
     },
     "auto_update_all.py": {
-      "sha256": "fdd64551b879f12eaea0527dcbad8760b820a3d7a3039c9744905c556309ed02",
-      "bytes": 80798
+      "sha256": "5becbe06fa80172ef01a8382042e04aa090ac3321645ddaf881de95e64d3fb7a",
+      "bytes": 80870
     },
     "auto_validation_flow.js": {
       "sha256": "d5638748bf7c44e0f1ce899d2b52efffee4361ddd3950910591e47c43fa92e5e",
@@ -5448,8 +5448,8 @@
       "bytes": 1578
     },
     "static_data_publish_gate.py": {
-      "sha256": "966fa7b9f6dd078eb3ff7a1b65e8ca06e03c93f9f32b84882dbe852b209ab55f",
-      "bytes": 16411
+      "sha256": "f8be0a01c044c5c91ca18c7c3d9e11fe89939776f990cbef3bef892b4b85018d",
+      "bytes": 16925
     },
     "static_integrity_manifest.py": {
       "sha256": "49a1133449f31e63630ae9fb9413b39faae9a58ce4f3c7954f743df35357c8d6",
@@ -5464,8 +5464,8 @@
       "bytes": 7867
     },
     "supplementary_discovery.py": {
-      "sha256": "0b74fa083171123ba61fb8da124f0e093d8cde7c1fc1168716d1cc90781472b6",
-      "bytes": 11226
+      "sha256": "8267c80b4510a1b67c15f7c7272fc3ad8f43bdd6b5a7fe171ce3c2ac05f817de",
+      "bytes": 11521
     },
     "sw.js": {
       "sha256": "25d3b3dbd0df2ae2e0e465d1486da66bc8ed252198f7d5a8305ae0f031f3e5ef",
@@ -6082,6 +6082,10 @@
     "test_drive_package_blockers_v359.py": {
       "sha256": "fd2dcea447e2990a51dde7a7a3391e4d7058b0522ace0e37e1a46b20669befbf",
       "bytes": 5099
+    },
+    "test_drive_supplementary_budget.py": {
+      "sha256": "18b905d6c95c1e6b5c4c0a637a3c6282b95e6e6bff06086ee204dd6fca16f2b7",
+      "bytes": 1598
     },
     "test_edition_fx_failclosed_v328.py": {
       "sha256": "ffb743600a1d4796c05d7bf3b4df243879ee2265c9ea6686c474f34bf59f859b",
