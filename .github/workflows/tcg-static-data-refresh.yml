@@ -143,7 +143,10 @@ jobs:
           started = time.monotonic()
           result = auto_pipeline_runner.run_pipeline()
           if (not isinstance(result, dict) or result.get('ok') is not True
-                  or result.get('degraded') is True):
+                  or type(result.get('degraded')) is not bool
+                  or result.get('degraded') is True
+                  or type(result.get('failure_count')) is not int
+                  or result['failure_count'] != 0):
               print(json.dumps({
                   'ok': result.get('ok') if isinstance(result, dict) else None,
                   'degraded': result.get('degraded') if isinstance(result, dict) else None,
