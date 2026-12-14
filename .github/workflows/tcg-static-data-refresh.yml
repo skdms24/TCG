@@ -115,11 +115,27 @@ jobs:
           integration = report.get('integration') if isinstance(report.get('integration'), dict) else {}
           freshness = gate.audit_aux_freshness(root, now=dt.datetime.now(dt.timezone.utc))
           stale_codes = {str(row.get('code')) for row in freshness if isinstance(row, dict)}
-          needs_recovery = bool(
-              integration.get('degraded') is True
-              or integration.get('deferred_timeout_pending') is True
-              or 'STALE_SUPPLEMENTARY_SNAPSHOT' in stale_codes
+          import re
+          error = integration.get('error', '')
+          timed_out = (
+              integration.get('ok') is False
+              and isinstance(error, str)
+              and re.fullmatch(r'TIMEOUT: __integration__ [0-9]+초 초과(?: / TIMEOUT: __integration__ [0-9]+초 초과)?', error) is not None
+              and auto_update_all._timeout_only_errors([error])
           )
+          cached_timeout = (
+              integration.get('ok') is True
+              and integration.get('deferred_timeout_pending') is True
+              and integration.get('timeout_only_cache_fallback') is True
+              and not error
+          )
+          stale_clean = (
+              integration.get('ok') is True
+              and integration.get('degraded') is False
+              and not error
+              and 'STALE_SUPPLEMENTARY_SNAPSHOT' in stale_codes
+          )
+          needs_recovery = timed_out or cached_timeout or stale_clean
           if not needs_recovery:
               print('supplementary integration recovery not required')
               raise SystemExit(0)
@@ -185,7 +201,7 @@ jobs:
           report['ok_with_monitor'] = bool(report['ok_with_aux'] and postflight.get('ok'))
           report['static_refresh_recovery'] = {
               'ok': True,
-              'reason': 'timeout-only supplementary integration recovered with a fresh verified pipeline run',
+              'reason': ('stale snapshot refreshed' if stale_clean else 'timeout-only supplementary integration recovered with a fresh verified pipeline run'),
               'recovered_at': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
           }
           auto_update_all.atomic_report(report)

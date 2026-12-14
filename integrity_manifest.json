@@ -1,7 +1,7 @@
 {
   "version": 2,
   "engine": "v109-card-identity-ocr-learning",
-  "generated_at": "2026-12-14T00:49:26+00:00",
+  "generated_at": "2026-12-14T01:48:08+00:00",
   "files": {
     ".github/workflows/agent-skills-guard.yml": {
       "sha256": "8da53795c2629debb8ff2085b61e2020792d49217429484e37a7177b5bcf642b",
@@ -532,8 +532,8 @@
       "bytes": 6945
     },
     ".github/workflows/tcg-static-data-refresh.yml": {
-      "sha256": "25f974ffe435b8295dcffdefe9c1381e0e36ebf6965670a45fad0fffe3684af0",
-      "bytes": 27974
+      "sha256": "2f1476c685b4b9914dd9387b098fdc8f8733c14887b29cb7c72f3a096c61cca4",
+      "bytes": 28749
     },
     ".github/workflows/tcg-verified-gpt-drive-handoff.yml": {
       "sha256": "414f749a604a1cc349cff9771c870d4d338d6124e2f68af813f1c9f02914b41a",
