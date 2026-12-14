@@ -1248,11 +1248,14 @@ def run_all(trigger: str = "manual", selected_files=None, progress_callback=None
             return value
 
         social = count('social')
+        official = count('social', 'official_social_candidate_count')
+        if official > social:
+            raise ValueError('official social count exceeds social count')
         errors = [auto_repair_engine.redact_sensitive(x, 600) for x in messages if x.strip()]
         return {"ok":ok,"degraded":degraded,
                 "candidate_count":total + count('supplementary') + social,
                 "social_candidate_count":social,
-                "official_social_candidate_count":count('social', 'official_social_candidate_count'),
+                "official_social_candidate_count":official,
                 "failure_count":failures,
                 "error":" / ".join(errors)[-1200:] if errors else "",
                 "platform":extra.get('platform',{}),"note":extra.get('notice')}

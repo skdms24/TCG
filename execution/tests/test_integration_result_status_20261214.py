@@ -60,3 +60,14 @@ class IntegrationResultStatusTests(unittest.TestCase):
         self.assertEqual(result['candidate_count'], 3)
         self.assertIn('slow provider', result['error'])
         self.assertEqual(result['failure_count'], 0)
+
+    def test_official_social_subset(self):
+        for total, official in [(10,11),(10,10),(0,1),(0,0),(10,3)]:
+            with self.subTest(total=total, official=official):
+                payload = dict(ok=True, degraded=False, queries=[], errors=[], failure_count=0,
+                               social=dict(candidate_count=total, official_social_candidate_count=official))
+                if official > total:
+                    with self.assertRaises(ValueError):
+                        self.run_output(payload)
+                else:
+                    self.assertEqual(self.run_output(payload)['official_social_candidate_count'], official)
