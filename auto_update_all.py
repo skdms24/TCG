@@ -1214,7 +1214,10 @@ def run_all(trigger: str = "manual", selected_files=None, progress_callback=None
         code=("import auto_pipeline_runner; from safe_runtime import atomic_write_json; "
               "r=auto_pipeline_runner.run_pipeline(); "
               f"atomic_write_json({str(integration_out)!r},r,suffix='.integration.tmp')")
-        aux_env=os.environ.copy(); aux_env['TCG_HTTP_TIMEOUT']=str(max(5,min(60,int(timeout_s*0.45)))); proc=_run_managed_process([sys.executable,'-c',code],cwd=str(ROOT),timeout=timeout_s,env=aux_env)
+        aux_env=os.environ.copy()
+        aux_env['TCG_AUX_ATTEMPT_SECONDS']=str(timeout_s)
+        aux_env['TCG_HTTP_TIMEOUT']=str(max(5,min(60,int(timeout_s*0.45))))
+        proc=_run_managed_process([sys.executable,'-c',code],cwd=str(ROOT),timeout=timeout_s,env=aux_env)
         if proc.returncode!=0 or not integration_out.exists():
             detail=auto_repair_engine.redact_sensitive(
                 (proc.stderr or proc.stdout or '통합 후보수집 실패').strip()[-2400:],1200

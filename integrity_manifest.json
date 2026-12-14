@@ -2952,8 +2952,8 @@
       "bytes": 143470
     },
     "auto_update_all.py": {
-      "sha256": "710866e2edec72b6f59df4c5e24eae8b175c0ab496e9651069002dadcedf1eb4",
-      "bytes": 82102
+      "sha256": "acf3b33d90dc4109915999b9b3c8ca9a7a68b48ddf12d00b10b7c57fc767ba6b",
+      "bytes": 82174
     },
     "auto_validation_flow.js": {
       "sha256": "d5638748bf7c44e0f1ce899d2b52efffee4361ddd3950910591e47c43fa92e5e",
@@ -3448,8 +3448,8 @@
       "bytes": 18141
     },
     "execution/registry_cycle_successor_20261128.py": {
-      "sha256": "b2c18fdc8e7791b9270ceb9228c559716c073513c872d6038c5b782b45830470",
-      "bytes": 42913
+      "sha256": "457a8ac7a0770269ff12568103b814f162de10823dcd13658ecb697896f8cc31",
+      "bytes": 46084
     },
     "execution/retention_future_marker_successor_20261125.py": {
       "sha256": "5abebfa2254e2e4589cbc080338c2e226b13739442627b929a8fd1c93fddda5b",
@@ -3826,6 +3826,10 @@
     "execution/tests/test_deployment_repairs_successor_v1001.py": {
       "sha256": "f89958c9a206e04bf486421226c3bcfc6420b391e25490c9cab6d811ac9176d6",
       "bytes": 11025
+    },
+    "execution/tests/test_drive_supplementary_budget.py": {
+      "sha256": "18b905d6c95c1e6b5c4c0a637a3c6282b95e6e6bff06086ee204dd6fca16f2b7",
+      "bytes": 1598
     },
     "execution/tests/test_event_category_copy_20261206.py": {
       "sha256": "31e02a8dbcbd84b9d3cc6f3ea48c8bff746717e12993cdbd5d647cd6e0bd6f83",
@@ -5452,8 +5456,8 @@
       "bytes": 1578
     },
     "static_data_publish_gate.py": {
-      "sha256": "966fa7b9f6dd078eb3ff7a1b65e8ca06e03c93f9f32b84882dbe852b209ab55f",
-      "bytes": 16411
+      "sha256": "f8be0a01c044c5c91ca18c7c3d9e11fe89939776f990cbef3bef892b4b85018d",
+      "bytes": 16925
     },
     "static_integrity_manifest.py": {
       "sha256": "49a1133449f31e63630ae9fb9413b39faae9a58ce4f3c7954f743df35357c8d6",
@@ -5468,8 +5472,8 @@
       "bytes": 7867
     },
     "supplementary_discovery.py": {
-      "sha256": "0b74fa083171123ba61fb8da124f0e093d8cde7c1fc1168716d1cc90781472b6",
-      "bytes": 11226
+      "sha256": "8267c80b4510a1b67c15f7c7272fc3ad8f43bdd6b5a7fe171ce3c2ac05f817de",
+      "bytes": 11521
     },
     "sw.js": {
       "sha256": "25d3b3dbd0df2ae2e0e465d1486da66bc8ed252198f7d5a8305ae0f031f3e5ef",

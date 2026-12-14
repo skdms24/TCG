@@ -96,10 +96,19 @@ def scope_successor_evidence(root, reader, pinning, name, previous_pin, previous
             assert pinning(base,path,pin)==combined[path],path
             pin={'blob': 'a9fccf6ac9e3110394ed24e82500050e36b47f1e', 'bytes': 80798, 'sha256': 'fdd64551b879f12eaea0527dcbad8760b820a3d7a3039c9744905c556309ed02'}
             approved=pinning(candidate,path,pin)
-            if live != approved:
-                approved,pin=_integration_status_successor(approved)
+            budget=_aux_attempt_budget_scope()
+            if budget and live==budget[path][0]:
+                approved,pin=budget[path]
+            elif live != approved:
+                approved,pin=_integration_status_successor(approved, budget)
             assert live==approved==pinning('HEAD',path,pin),path
             combined[path],live_pins[path]=approved,pin
+        elif path=='static_data_publish_gate.py':
+            budget=_aux_attempt_budget_scope()
+            if budget:
+                combined[path],pin=budget[path]
+                live_pins[path]=pin
+            assert live==combined[path]==pinning('HEAD',path,pin),path
         else:
             assert live==combined[path]==pinning('HEAD',path,pin),path
         assert current_manifest[path]=={'bytes':pin['bytes'],'sha256':pin['sha256']},path
@@ -331,7 +340,7 @@ def validate_registry_cycle_successor(prior_digest):
     return True
 
 # Exact validation-only descendant; the scope and HTTP-budget pins above stay immutable.
-def _integration_status_successor(previous):
+def _integration_status_successor(previous, budget=None):
     from execution.event_category_copy_successor_20261206 import checked_manifest, current_file, manifest_entry, regular
     base = "26f40f73801569bd5a33146897e97b2642658197"
     tree = "b449138b75b4314b7a9958425537f1d5a22f5cad"
@@ -403,10 +412,56 @@ def _integration_status_successor(previous):
     approved = {}
     for path in (runtime, test):
         raw, pin = regular(metadata_revision, path)
+        before["files"][path] = manifest_entry(pin)
+        if path == runtime and budget:
+            raw = _combine_attempt_budget(old, budget[runtime][0], raw)
+            actual, pin = regular("HEAD", path)
+            assert actual == raw, path
         assert raw == regular("HEAD", path)[0] == current_file(path), path
-        entry = manifest_entry(pin)
-        assert live["files"][path] == entry, path
-        before["files"][path] = entry
+        assert live["files"][path] == manifest_entry(pin), path
         approved[path] = raw, pin
     assert before == functional
     return approved[runtime]
+
+_BUDGET_AUTHORIZED = '274b4b230303f8e208675c97e5e246069093392a'
+_BUDGET_BASE = '26f40f73801569bd5a33146897e97b2642658197'
+_BUDGET_PINS = {
+    'auto_update_all.py': {'blob': '6d858815c9f99a833f4ff1de200adfd37d0ce20c', 'bytes': 80870, 'sha256': '5becbe06fa80172ef01a8382042e04aa090ac3321645ddaf881de95e64d3fb7a'},
+    'static_data_publish_gate.py': {'blob': '8b7abc9c146637e8fbe4c693949f21511a26b889', 'bytes': 16925, 'sha256': 'f8be0a01c044c5c91ca18c7c3d9e11fe89939776f990cbef3bef892b4b85018d'},
+    'supplementary_discovery.py': {'blob': '159f6db9e5390cfe208087e238f85bf7123c78b8', 'bytes': 11521, 'sha256': '8267c80b4510a1b67c15f7c7272fc3ad8f43bdd6b5a7fe171ce3c2ac05f817de'},
+}
+
+
+def _aux_attempt_budget_scope():
+    from execution.event_category_copy_successor_20261206 import checked_manifest, current_file, manifest_entry, regular
+    from subprocess import CalledProcessError
+    try:
+        git('merge-base', '--is-ancestor', _BUDGET_AUTHORIZED, 'HEAD')
+    except CalledProcessError as exc:
+        if exc.returncode == 1:
+            return {}
+        raise
+    assert git('rev-list','--parents','-n','1',_BUDGET_AUTHORIZED).decode().split()==[_BUDGET_AUTHORIZED,_BUDGET_BASE]
+    runtime='auto_update_all.py'
+    rows={}
+    manifest=checked_manifest(current_file('integrity_manifest.json'))['files']
+    for path,pin in _BUDGET_PINS.items():
+        raw=pinned(_BUDGET_AUTHORIZED,path,pin)
+        if path!=runtime:
+            assert raw==pinned('HEAD',path,pin)==current_file(path),path
+            assert manifest[path]==manifest_entry(pin),path
+        rows[path]=raw,pin
+    return rows
+
+
+def _combine_attempt_budget(baseline, budget, status):
+    # Only merge the uniquely matching approved env stanza. The rest of each
+    # approved source, including the status parser and HTTP clamps, is exact.
+    old=b"        aux_env=os.environ.copy(); aux_env['TCG_HTTP_TIMEOUT']=str(max(5,min(60,int(timeout_s*0.45)))); proc=_run_managed_process([sys.executable,'-c',code],cwd=str(ROOT),timeout=timeout_s,env=aux_env)\n"
+    new=(b"        aux_env=os.environ.copy()\n"
+         b"        aux_env['TCG_AUX_ATTEMPT_SECONDS']=str(timeout_s)\n"
+         b"        aux_env['TCG_HTTP_TIMEOUT']=str(max(5,min(60,int(timeout_s*0.45))))\n"
+         b"        proc=_run_managed_process([sys.executable,'-c',code],cwd=str(ROOT),timeout=timeout_s,env=aux_env)\n")
+    assert baseline.count(old)==1 and status.count(old)==1
+    assert baseline.replace(old,new)==budget,"unexpected auxiliary-budget source delta"
+    return status.replace(old,new)
