@@ -35,6 +35,34 @@ class ImageFixture(unittest.TestCase):
 
 
 class ImageRotationTests(ImageFixture):
+    def test_scryfall_filtered_batch_reaches_print_and_wraps(self):
+        self.write('tcg_game_registry.json',{'schema_version':1,'games':[{'id':'mtg','canonical':'Magic'}]})
+        def batches(state, priority):
+            yield 0, 'mtg|US', state['pages'].get('mtg|US', 1), 'mtg', 'US'
+        url = 'https://cards.scryfall.io/large/front/1/2/test.jpg'
+        card = dict(id='12345678-1234-1234-1234-123456789abc', lang='en', games=['paper'],
+                    name='Test', image_uris={'large':url})
+        response = {'data':[dict(card, lang='ja')]*8 + [card], 'has_more':False}
+        with patch.object(auto, '_candidate_batches', batches), patch.object(
+                auto, 'fetch_json', return_value=response) as fetch, patch.object(
+                auto, 'fetch_binary', return_value=self.png) as download:
+            self.assertEqual(auto.collect_once(self.repo, sleeper=lambda _:None)['saved'], 0)
+            self.assertEqual(auto._state(self.store)['pages']['mtg|US'], 2)
+            self.assertEqual(auto.collect_once(self.repo, sleeper=lambda _:None)['saved'], 1)
+            self.assertEqual(auto._state(self.store)['pages']['mtg|US'], 1)
+            download.assert_called_once_with(url)
+            self.assertEqual(fetch.call_count, 2)
+
+    def test_scryfall_remote_boundary_and_empty_end(self):
+        for page, rows, more, expected in [(1,[{}]*8,True,23),(22,[{}]*175,True,23),
+                                           (23,[],False,1),(100000,[{}]*175,True,1)]:
+            with self.subTest(page=page), patch.object(auto,'fetch_json',
+                    return_value={'data':rows,'has_more':more}) as fetch:
+                result=auto.candidates_mtg('US',page)
+                self.assertEqual([],result)
+                self.assertEqual(result.next_page,expected)
+                fetch.assert_called_once()
+
     def test_filtered_pokemon_page_reaches_printed_card_then_wraps(self):
         digital = {'id':'A1-001','image':'https://assets.tcgdex.net/ja/tcgp/A1/001'}
         printed = {'id':'sv1s-001','name':'Fixture','image':self.row['url'].removesuffix('/high.webp')}

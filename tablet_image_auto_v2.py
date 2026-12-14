@@ -228,7 +228,7 @@ def _valid_id(value):
             and '..' not in value and '%2f' not in value.lower() and '%2e' not in value.lower())
 
 
-class _PokemonPage(list):
+class _CandidatePage(list):
     """Keep list callers compatible while distinguishing filtered pages from EOF."""
     def __init__(self, next_page):
         super().__init__()
@@ -241,7 +241,7 @@ def candidates_pokemon(region, page):
     data = fetch_json(url)
     if not isinstance(data, list):
         raise ProviderError('TCGdex 목록 형식 오류')
-    result = _PokemonPage(page + 1 if data and page < 100000 else 1)
+    result = _CandidatePage(page + 1 if data and page < 100000 else 1)
     for row in data[:8]:
         if not isinstance(row, dict) or not _valid_id(row.get('id')):
             continue
@@ -369,7 +369,15 @@ def candidates_mtg(region, page):
     if not isinstance(rows, list):
         raise ProviderError('Scryfall 목록 형식 오류')
     start = ((page - 1) % 22) * 8
-    out = []
+    # Advance on raw rows, even when every item fails the printing filters.
+    # Each remote page occupies 22 local batches, including a short final batch.
+    if start + 8 < len(rows) and page % 22:
+        following = page + 1
+    elif data.get('has_more') is True:
+        following = ((page - 1) // 22 + 1) * 22 + 1
+    else:
+        following = 1
+    out = _CandidatePage(following if following <= 100000 else 1)
     for row in rows[start:start+8]:
         if not isinstance(row, dict) or row.get('lang') != locale or 'paper' not in row.get('games', []) or row.get('image_status') == 'placeholder':
             continue
@@ -655,7 +663,7 @@ def _collect_once(repo, stop=None, sleeper=time.sleep):
             # Persist source-specific cursor; no other region is silently substituted.
             if game in ('onepiece','swu'):
                 pending_page = next_page
-            elif isinstance(rows, _PokemonPage):
+            elif isinstance(rows, _CandidatePage):
                 pending_page = rows.next_page
             else:
                 pending_page = page + 1 if rows else 1
