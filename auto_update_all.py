@@ -1226,14 +1226,34 @@ def run_all(trigger: str = "manual", selected_files=None, progress_callback=None
             raise ValueError('integration result status schema')
         ok=extra['ok']
         degraded=extra['degraded']
-        errors=[auto_repair_engine.redact_sensitive(x,600) for x in (extra.get('errors') or []) if str(x).strip()]
+        queries = extra.get('queries')
+        messages = extra.get('errors')
+        failures = extra.get('failure_count')
+        if (type(failures) is not int or failures < 0 or ok != (failures == 0)
+                or not isinstance(messages, list) or not all(isinstance(m, str) for m in messages)
+                or not isinstance(queries, list)):
+            raise ValueError('integration result summary schema')
+        total = 0
+        for query in queries:
+            results = query.get('results') if isinstance(query, dict) else None
+            if not isinstance(results, list) or not all(isinstance(item, dict) for item in results):
+                raise ValueError('integration result queries schema')
+            total += len(results)
+
+        def count(section, key='candidate_count'):
+            block = extra.get(section, {})
+            value = block.get(key, 0) if isinstance(block, dict) else None
+            if type(value) is not int or value < 0:
+                raise ValueError('integration result count schema')
+            return value
+
+        social = count('social')
+        errors = [auto_repair_engine.redact_sensitive(x, 600) for x in messages if x.strip()]
         return {"ok":ok,"degraded":degraded,
-                "candidate_count":sum(len(x.get('results',[])) for x in extra.get('queries',[]))
-                    + int((extra.get('supplementary') or {}).get('candidate_count') or 0)
-                    + int((extra.get('social') or {}).get('candidate_count') or 0),
-                "social_candidate_count":int((extra.get('social') or {}).get('candidate_count') or 0),
-                "official_social_candidate_count":int((extra.get('social') or {}).get('official_social_candidate_count') or 0),
-                "failure_count":int(extra.get('failure_count') or len(errors)),
+                "candidate_count":total + count('supplementary') + social,
+                "social_candidate_count":social,
+                "official_social_candidate_count":count('social', 'official_social_candidate_count'),
+                "failure_count":failures,
                 "error":" / ".join(errors)[-1200:] if errors else "",
                 "platform":extra.get('platform',{}),"note":extra.get('notice')}
 

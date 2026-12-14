@@ -38,6 +38,25 @@ class IntegrationResultStatusTests(unittest.TestCase):
     def test_valid_success_degraded_and_failure_keep_explicit_state(self):
         for ok, degraded in ((True, False), (True, True), (False, False), (False, True)):
             with self.subTest(ok=ok, degraded=degraded):
-                row = self.run_output({'ok': ok, 'degraded': degraded, 'queries': []})
+                row = self.run_output({'ok': ok, 'degraded': degraded, 'queries': [], 'errors': [], 'failure_count': int(not ok)})
                 self.assertIs(row['ok'], ok)
                 self.assertIs(row['degraded'], degraded)
+
+    def test_invalid_payload_cannot_inflate_counts(self):
+        valid = dict(ok=True, degraded=False, queries=[], errors=[], failure_count=0)
+        for override in (dict(queries=None), dict(queries=[None]), dict(queries=[{}]),
+                         dict(queries=[dict(results="abc")]), dict(queries=[dict(results=[1])]),
+                         dict(errors="timeout"), dict(errors=[None]), dict(failure_count=None),
+                         dict(failure_count=False), dict(failure_count=1), dict(ok=False),
+                         dict(ok=False, failure_count=-1), dict(social=dict(candidate_count=True)),
+                         dict(supplementary=dict(candidate_count=-1))):
+            with self.subTest(override=override), self.assertRaises(ValueError):
+                self.run_output({**valid, **override})
+
+    def test_warning_does_not_invent_failure(self):
+        result = self.run_output(dict(ok=True, degraded=True, errors=['slow provider'],
+                                      failure_count=0, queries=[dict(results=[{}, {}])],
+                                      supplementary=dict(candidate_count=1)))
+        self.assertEqual(result['candidate_count'], 3)
+        self.assertIn('slow provider', result['error'])
+        self.assertEqual(result['failure_count'], 0)
