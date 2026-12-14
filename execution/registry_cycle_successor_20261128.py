@@ -87,6 +87,10 @@ def scope_successor_evidence(root, reader, pinning, name, previous_pin, previous
             approved,pin=validate_category_copy(root,path,combined[path])
             assert live==approved==pinning('HEAD',path,pin),path
             combined[path],live_pins[path]=approved,pin
+        elif path=='update_purchase_sources.py' and live!=combined[path]:
+            from execution.purchase_registry_watch_successor_20261214 import verify_watch_successor
+            approved,pin=verify_watch_successor(git,pinning,combined[path],pin,live)
+            combined[path],live_pins[path]=approved,pin
         elif path=='auto_update_all.py' and live!=combined[path]:
             # Verify the historical executor, then the precise child HTTP budget change.
             base='3b62146623549b5b1fdc48c33a87aa0e7cd44006'
