@@ -35,5 +35,25 @@ def verify_watch_successor(git, pinned, previous, previous_pin, live):
             reviewed, purchase_pin = data, pin
     before["generated_at"] = after["generated_at"]
     assert before == after, "unreviewed purchase manifest delta"
+    parent = "d91c257ec27fce03d0ebd634f993989e04127553"
+    tree = "e499df8485e8fcd49f6557a35629d3ff76853264"
+    assert git("rev-parse", parent+"^").decode().strip() == commit
+    [revision] = [row[0] for line in log.splitlines()
+                  if (row := line.split())[1:] == [tree, parent]]
+    diff = git("diff", "--no-renames", "--name-only", "-z", parent, revision)
+    assert diff == changed
+    before = json.loads(git("show", parent + ":" + MANIFEST))
+    after = json.loads(git("show", revision + ":" + MANIFEST))
+    for name in (PURCHASE, TEST):
+        assert git("show", parent + ":" + name) == git("show", commit + ":" + name)
+        data = git("show", revision + ":" + name)
+        pin = {"blob": git("rev-parse", revision + ":" + name).decode().strip(),
+               "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        assert pinned(revision, name, pin) == pinned("HEAD", name, pin) == data
+        before["files"][name] = {k: pin[k] for k in ("sha256", "bytes")}
+        if name == PURCHASE:
+            reviewed, purchase_pin = data, pin
+    before["generated_at"] = after["generated_at"]
+    assert before == after, "unreviewed purchase scope manifest delta"
     assert pinned("HEAD", PURCHASE, purchase_pin) == reviewed == live
     return reviewed, purchase_pin
