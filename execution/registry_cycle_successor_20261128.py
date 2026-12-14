@@ -385,9 +385,24 @@ def _integration_status_successor(previous):
     assert before == functional
     before = checked_manifest(regular(boundary_parent, manifest)[0])
     functional = checked_manifest(regular(boundary, manifest)[0])
-    approved = {}
+    metadata_parent = "f14c422ad40c7a2dd367b46ad244f4e8aa43de88"
+    metadata_tree = "eabb4c2436e9721bbbb20a08fe566b374eb2525a"
+    assert git("rev-parse", metadata_parent+"^").decode().strip() == boundary
+    matches = [row[0] for row in rows if row[1:] == [metadata_tree, metadata_parent]]
+    assert len(matches) == 1, "exact integration metadata validation missing"
+    metadata_revision = matches[0]
+    assert set(git("diff", "--name-only", "-z", "--no-renames", metadata_parent,
+                   metadata_revision).decode().split("\0")) == names
     for path in (runtime, test):
         raw, pin = regular(boundary, path)
+        assert raw == regular(metadata_parent, path)[0], path
+        before["files"][path] = manifest_entry(pin)
+    assert before == functional
+    before = checked_manifest(regular(metadata_parent, manifest)[0])
+    functional = checked_manifest(regular(metadata_revision, manifest)[0])
+    approved = {}
+    for path in (runtime, test):
+        raw, pin = regular(metadata_revision, path)
         assert raw == regular("HEAD", path)[0] == current_file(path), path
         entry = manifest_entry(pin)
         assert live["files"][path] == entry, path
