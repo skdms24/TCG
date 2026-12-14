@@ -228,11 +228,16 @@ def retailer_category(source: dict) -> str:
     return "general"
 
 
+def _purchase_game_list(allowed_games) -> list:
+    """Only an omitted scope uses the default games. Empty scope stays empty."""
+    return sorted(GAMES) if allowed_games is None else sorted(allowed_games)
+
+
 def _retail_row(name: str, category: str, chain: str, *, url: str | None = None,
                 official_url: str | None = None, search: str | None = None,
                 source_type: str = "map", details: dict | None = None, allowed_games=None) -> dict:
     row = {
-        "name": name, "region": "KR", "games": sorted(GAMES if allowed_games is None else allowed_games),
+        "name": name, "region": "KR", "games": _purchase_game_list(allowed_games),
         "type": source_type, "channel": "offline", "retailer_category": category,
         "chain": chain, "inventory_status": UNVERIFIED_INVENTORY,
         "inventory_checked_at": None, "inventory_verified": False,
@@ -301,7 +306,7 @@ def ensure_diverse_retail_channels(sources: list, *, allowed_games=None) -> list
                     details=alpha_details))
     add({
         "name": "이마트몰 공식 카드·BOX 상품 검색", "region": "KR",
-        "games": sorted(GAMES if allowed_games is None else allowed_games), "type": "marketplace",
+        "games": _purchase_game_list(allowed_games), "type": "marketplace",
         "channel": "online", "retailer_category": "hypermarket", "chain": "이마트",
         "url_template": "https://emart.ssg.com/search.ssg?query={query}",
         "official_reference_url": "https://store.emart.com/branch/list.do",
@@ -321,7 +326,7 @@ def ensure_gyeonggi_lotte_stores(sources: list, *, allowed_games=None) -> list:
         merged.append({
             "name": name,
             "region": "KR",
-            "games": sorted(GAMES if allowed_games is None else allowed_games),
+            "games": _purchase_game_list(allowed_games),
             "type": "map",
             "channel": "offline",
             "retailer_category": "toy" if "토이저러스" in name else "hypermarket",

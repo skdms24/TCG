@@ -81,3 +81,13 @@ class PurchaseRegistryWatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'TCG_GAME_REGISTRY_INVALID'):
             purchase.main()
         self.assertEqual(raw, self.data.read_bytes())
+
+
+class PurchaseScopeTests(unittest.TestCase):
+    def test_category_contract_and_explicit_empty_scope(self):
+        from feature_contract import audit_feature_contract
+        self.assertNotIn('autonomous_tcg_category_discovery', audit_feature_contract(ROOT)['missing'])
+        args = ('demo', 'demo', 'demo')
+        self.assertEqual(sorted(purchase.GAMES), purchase._retail_row(*args)['games'])
+        self.assertEqual([], purchase._retail_row(*args, allowed_games=frozenset())['games'])
+        self.assertEqual(['A', 'B'], purchase._retail_row(*args, allowed_games={'B','A'})['games'])
