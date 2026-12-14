@@ -230,9 +230,9 @@ def retailer_category(source: dict) -> str:
 
 def _retail_row(name: str, category: str, chain: str, *, url: str | None = None,
                 official_url: str | None = None, search: str | None = None,
-                source_type: str = "map", details: dict | None = None) -> dict:
+                source_type: str = "map", details: dict | None = None, allowed_games=None) -> dict:
     row = {
-        "name": name, "region": "KR", "games": sorted(GAMES),
+        "name": name, "region": "KR", "games": sorted(GAMES if allowed_games is None else allowed_games),
         "type": source_type, "channel": "offline", "retailer_category": category,
         "chain": chain, "inventory_status": UNVERIFIED_INVENTORY,
         "inventory_checked_at": None, "inventory_verified": False,
@@ -263,7 +263,7 @@ def _known_source_keys(sources, fields):
     return known
 
 
-def ensure_diverse_retail_channels(sources: list) -> list:
+def ensure_diverse_retail_channels(sources: list, *, allowed_games=None) -> list:
     """Restore curated channels on every update; never synthesize stock claims."""
     merged = list(sources)
     known = _known_source_keys(merged, ("name", "region", "channel"))
@@ -274,11 +274,14 @@ def ensure_diverse_retail_channels(sources: list) -> list:
             merged.append(row)
             known.add(key)
 
+    def retail(*args, **kwargs):
+        return _retail_row(*args, allowed_games=allowed_games, **kwargs)
+
     for label, category, chain, official in RETAIL_CHANNEL_DEFINITIONS:
-        add(_retail_row(f"{label} 주변 매장", category, chain,
+        add(retail(f"{label} 주변 매장", category, chain,
                         official_url=official, search=chain))
         if official:
-            add(_retail_row(f"{label} 공식 매장 안내", category, chain,
+            add(retail(f"{label} 공식 매장 안내", category, chain,
                             url=official, official_url=official, source_type="official"))
 
     directory = "https://store.emart.com/branch/list.do"
@@ -286,19 +289,19 @@ def ensure_diverse_retail_channels(sources: list) -> list:
         chain = "트레이더스" if name.startswith("트레이더스") else "이마트"
         details = VERIFIED_LOCATION_DETAILS.get(name)
         target = " ".join((name, details.get("address", ""))) if details else name
-        add(_retail_row(name, "hypermarket", chain,
+        add(retail(name, "hypermarket", chain,
                         url=f"https://map.naver.com/p/search/{urllib.parse.quote(target)}",
                         official_url=directory, details=details))
 
     alpha_name = "알파문구 경기대점"
     alpha_details = VERIFIED_LOCATION_DETAILS[alpha_name]
-    add(_retail_row(alpha_name, "stationery", "알파문구",
+    add(retail(alpha_name, "stationery", "알파문구",
                     url=f"https://map.naver.com/p/search/{urllib.parse.quote(alpha_name + ' ' + alpha_details['address'])}",
                     official_url="https://alloffice.alphachain.co.kr/company/storeInfo.do",
                     details=alpha_details))
     add({
         "name": "이마트몰 공식 카드·BOX 상품 검색", "region": "KR",
-        "games": sorted(GAMES), "type": "marketplace",
+        "games": sorted(GAMES if allowed_games is None else allowed_games), "type": "marketplace",
         "channel": "online", "retailer_category": "hypermarket", "chain": "이마트",
         "url_template": "https://emart.ssg.com/search.ssg?query={query}",
         "official_reference_url": "https://store.emart.com/branch/list.do",
@@ -308,7 +311,7 @@ def ensure_diverse_retail_channels(sources: list) -> list:
     return merged
 
 
-def ensure_gyeonggi_lotte_stores(sources: list) -> list:
+def ensure_gyeonggi_lotte_stores(sources: list, *, allowed_games=None) -> list:
     merged = list(sources)
     known = _known_source_keys(merged, ("name", "region"))
     for name, address, phone, lat, lon in GYEONGGI_LOTTE_STORES:
@@ -318,7 +321,7 @@ def ensure_gyeonggi_lotte_stores(sources: list) -> list:
         merged.append({
             "name": name,
             "region": "KR",
-            "games": sorted(GAMES),
+            "games": sorted(GAMES if allowed_games is None else allowed_games),
             "type": "map",
             "channel": "offline",
             "retailer_category": "toy" if "토이저러스" in name else "hypermarket",
@@ -337,7 +340,7 @@ def ensure_gyeonggi_lotte_stores(sources: list) -> list:
     return merged
 
 
-def ensure_registry_tcg_sources(sources: list) -> list:
+def ensure_registry_tcg_sources(sources: list, *, games=None) -> list:
     """Add promoted-game source links without inventing retailer stock.
 
     Official and marketplace rows are global references; map rows are local
@@ -345,10 +348,11 @@ def ensure_registry_tcg_sources(sources: list) -> list:
     """
     merged = list(sources)
     known = _known_source_keys(merged, ("name", "region", "channel"))
-    try:
-        games = tcg_game_registry.enabled_games("purchase", root=ROOT)
-    except ValueError:
-        games = []
+    if games is None:
+        try:
+            games = tcg_game_registry.enabled_games("purchase", root=ROOT)
+        except ValueError:
+            games = []
     for game in games:
         purchase_value = str(game.get("purchase_value") or "").strip()
         label = str(game.get("label_ko") or game.get("canonical") or "").strip()
@@ -393,7 +397,8 @@ def ensure_registry_tcg_sources(sources: list) -> list:
                     "type": "map",
                     "channel": "offline",
                     "retailer_category": "cardshop",
-                    "url_template": "https://www.google.com/maps/search/{query}",
+                    "url_template": ("https://map.naver.com/p/search/{query}" if region == "KR"
+                                     else "https://www.google.com/maps/search/{query}"),
                     "note": "주변 카드샵·취급점 후보 검색 · 실제 취급·재고·영업 여부는 점포에서 최종 확인",
                     "data_basis": "공개 지도 검색 경로 · 재고 미검증",
                     "registry_generated": True,
@@ -408,6 +413,36 @@ def ensure_registry_tcg_sources(sources: list) -> list:
                     merged.append(row)
                     known.add(key)
     return merged
+
+
+def reconcile_inactive_registry_sources(sources: list, watch_games: list) -> tuple[list, int]:
+    """Remove only re-creatable registry references, never unknown/manual rows."""
+    if not watch_games:
+        return list(sources), 0
+    values = {row["purchase_value"] for row in watch_games}
+    templates = ensure_registry_tcg_sources([], games=watch_games)
+    exact = {(row["name"], row["region"], row["channel"]): row for row in templates}
+    if len(exact) != len(templates):
+        raise ValueError("비활성 레지스트리 구매처 키 중복 · 기존 목록 유지")
+    kept = []
+    for row in sources:
+        if isinstance(row, dict):
+            listed = row.get("games")
+            if isinstance(listed, list) and any(isinstance(v, str) and v in values for v in listed):
+                identity = tuple(row.get(k) for k in ("name", "region", "channel"))
+                template = exact.get(identity) if all(isinstance(x, str) for x in identity) else None
+                if (template is not None
+                        and row.get("registry_generated") is True
+                        and row.get("inventory_verified") is False
+                        and row.get("inventory_checked_at") is None
+                        and set(row) - set(template) <= {
+                            "link_status", "link_statuses", "link_checked_at", "last_checked_at",
+                        }
+                        and all(row.get(key) == value for key, value in template.items())):
+                    continue
+                raise ValueError("비활성 게임에 수동·별도 구매 기록이 있어 기존 목록 유지")
+        kept.append(row)
+    return kept, len(sources) - len(kept)
 
 
 def checked_url(value: str, template: bool = False) -> str:
@@ -617,13 +652,24 @@ def main() -> dict:
     original = current.get("sources")
     if not isinstance(original, list) or not original:
         raise ValueError("구매처 목록이 비어 있습니다")
-    original = ensure_registry_tcg_sources(ensure_diverse_retail_channels(ensure_gyeonggi_lotte_stores(original)))
+    registry = tcg_game_registry.load_registry(ROOT)
+    purchase_games = [row for row in registry["games"] if row["capabilities"].get("purchase") is True]
+    active = [row for row in purchase_games if row["state"] in {"core", "promoted"}]
+    watch = [row for row in purchase_games if row["state"] == "watch" and row.get("purchase_value")]
+    allowed = frozenset(row["purchase_value"] for row in active if row.get("purchase_value")) or frozenset(CORE_GAMES)
+    original_count = len(original)
+    original, retired_count = reconcile_inactive_registry_sources(original, watch)
+    original = ensure_registry_tcg_sources(
+        ensure_diverse_retail_channels(
+            ensure_gyeonggi_lotte_stores(original, allowed_games=allowed), allowed_games=allowed,
+        ), games=active,
+    )
     normalized = []
     seen = set()
     errors = []
     for source in original:
         try:
-            clean = normalize_source(source)
+            clean = normalize_source(source, allowed_games=allowed)
             key = (clean["name"], clean["region"], clean.get("channel", "online"))
             if key in seen:
                 errors.append(f"{clean['name']}: 중복 구매처 유지")
@@ -634,7 +680,7 @@ def main() -> dict:
             label = source.get('name', '이름 없음') if isinstance(source, dict) else '이름 없음'
             errors.append(f"{label}: {exc}")
             # A malformed record is never exposed as an executable link.
-    if len(normalized) < max(1, len(original) // 2):
+    if len(normalized) < max(1, max(original_count, len(original)) // 2):
         raise ValueError("구매처 대량 감소 차단·기존 정상자료 유지")
 
     # Preserve the historical purchase-link probe budget. Registry-generated
@@ -657,6 +703,7 @@ def main() -> dict:
     current["collection_status"] = "정상" if not errors else "일부 구매처 재확인 필요·기존 목록 유지"
     current["collection_errors"] = errors
     current["checked_source_count"] = len(normalized)
+    current["retired_registry_generated_count"] = retired_count
     current["online_checked_count"] = len(targets)
     current["retailer_category_counts"] = {
         category: sum(row.get("retailer_category") == category for row in normalized)
