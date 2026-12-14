@@ -347,6 +347,13 @@ def _integration_status_successor(previous):
     assert git("rev-list", "--parents", "-n1", candidate).decode().split() == [candidate, base]
     names = set(git("diff", "--name-only", "-z", "--no-renames", base, candidate).decode().split("\0"))
     assert names == {runtime, test, manifest, ""}
+    parent = "22d31ffc6e3e8b84bcd203bbbc969245975f4a85"
+    assert git("rev-parse", parent+"^").decode().strip() == candidate
+    revised_tree = "fb996faeaf10e70adbbe9050ba04f9eea3b088f0"
+    revisions = [row[0] for row in rows if row[1:] == [revised_tree, parent]]
+    assert len(revisions) == 1, "exact collection summary validation missing"
+    revision = revisions[0]
+    assert set(git("diff", "--name-only", "-z", "--no-renames", parent, revision).decode().split("\0")) == names
     old, old_pin = regular(base, runtime)
     assert old == previous
     before = checked_manifest(regular(base, manifest)[0])
@@ -357,9 +364,17 @@ def _integration_status_successor(previous):
     assert before["files"][runtime] == manifest_entry(old_pin)
     assert test not in before["files"] and not git("ls-tree", "-z", base, "--", test)
     before["generated_at"] = functional["generated_at"]
-    approved = {}
     for path in (runtime, test):
         raw, pin = regular(candidate, path)
+        assert raw == regular(parent, path)[0]
+        before["files"][path] = manifest_entry(pin)
+    assert before == functional
+    before = checked_manifest(regular(parent, manifest)[0])
+    functional = checked_manifest(regular(revision, manifest)[0])
+    before["generated_at"] = functional["generated_at"]
+    approved = {}
+    for path in (runtime, test):
+        raw, pin = regular(revision, path)
         assert raw == regular("HEAD", path)[0] == current_file(path), path
         entry = manifest_entry(pin)
         assert live["files"][path] == entry, path
