@@ -71,3 +71,16 @@ class IntegrationResultStatusTests(unittest.TestCase):
                         self.run_output(payload)
                 else:
                     self.assertEqual(self.run_output(payload)['official_social_candidate_count'], official)
+
+    def test_optional_metadata_types(self):
+        base = dict(ok=True, degraded=False, queries=[], errors=[], failure_count=0)
+        for field, invalid in [('platform', []), ('platform', None), ('platform', False),
+                               ('notice', {}), ('notice', []), ('notice', 0)]:
+            with self.subTest(field=field, invalid=invalid), self.assertRaises(ValueError):
+                self.run_output({**base, field: invalid})
+        for metadata in [{}, dict(platform={}, notice=None),
+                         dict(platform={'writable': True}, notice='자료 확인')]:
+            with self.subTest(metadata=metadata):
+                result = self.run_output({**base, **metadata})
+                self.assertEqual(result['platform'], metadata.get('platform', {}))
+                self.assertEqual(result['note'], metadata.get('notice'))

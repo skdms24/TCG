@@ -1247,6 +1247,11 @@ def run_all(trigger: str = "manual", selected_files=None, progress_callback=None
                 raise ValueError('integration result count schema')
             return value
 
+        platform_info = extra.get('platform', {})
+        notice = extra.get('notice')
+        if not isinstance(platform_info, dict) or (notice is not None and not isinstance(notice, str)):
+            raise ValueError('integration result metadata schema')
+
         social = count('social')
         official = count('social', 'official_social_candidate_count')
         if official > social:
@@ -1258,7 +1263,7 @@ def run_all(trigger: str = "manual", selected_files=None, progress_callback=None
                 "official_social_candidate_count":official,
                 "failure_count":failures,
                 "error":" / ".join(errors)[-1200:] if errors else "",
-                "platform":extra.get('platform',{}),"note":extra.get('notice')}
+                "platform":platform_info,"note":notice}
 
     def link_runner(timeout_s):
         # v71: 이전 report를 현재 실행 결과로 오인하지 않되, 새 감사 프로세스 자체가
