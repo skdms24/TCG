@@ -1121,6 +1121,7 @@ def discover(index: tuple[str, str, str]) -> tuple[list[dict], list[str]]:
         links = sorted(parser.links, key=lambda entry:
                        urllib.parse.urljoin(root_url, entry[0]).split("#", 1)[0] in known)
         seen=set();detail_requests=0
+        detail_budget_reported = False
         for number,(href, label) in enumerate(links):
             if number>=MAX_REVIEWED_LINKS_PER_INDEX:
                 errors.append(f'{region} {game} 신규행사 탐색: link review budget reached');break
@@ -1143,7 +1144,12 @@ def discover(index: tuple[str, str, str]) -> tuple[list[dict], list[str]]:
             detail_text = ""
             if dates is None:
                 if detail_requests>=MAX_DETAIL_REQUESTS_PER_INDEX:
-                    errors.append(f'{region} {game} 신규행사 탐색: detail request budget reached');break
+                    if not detail_budget_reported:
+                        errors.append(f'{region} {game} 신규행사 탐색: detail request budget reached')
+                        detail_budget_reported = True
+                    # Keep the strictly bounded index scan: later notices may
+                    # already carry sufficient date evidence without a fetch.
+                    continue
                 detail_requests+=1
                 try:
                     detail_text = fetch(target)
@@ -1152,7 +1158,7 @@ def discover(index: tuple[str, str, str]) -> tuple[list[dict], list[str]]:
                         dates = None
                 except (urllib.error.URLError, TimeoutError, OSError, ValueError, UnicodeDecodeError) as exc:
                     errors.append(f'{region} {game} 상세 확인: {diagnostic_exception(exc)}')
-                    dates = None
+                    continue
             if dates is None:
                 errors.append(f'{region} {game} 상세 확인: event date evidence missing')
                 continue

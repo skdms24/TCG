@@ -1,7 +1,7 @@
 {
   "version": 2,
   "engine": "v109-card-identity-ocr-learning",
-  "generated_at": "2026-12-06T05:16:12+00:00",
+  "generated_at": "2026-12-14T03:43:58+00:00",
   "files": {
     ".github/workflows/agent-skills-guard.yml": {
       "sha256": "8da53795c2629debb8ff2085b61e2020792d49217429484e37a7177b5bcf642b",
@@ -4103,6 +4103,10 @@
       "sha256": "d92b4f17ea5b42d49eb8c3aa333e91ccdd1266da0cda422558e90479e259fd81",
       "bytes": 2581
     },
+    "execution/tests/test_promo_discovery_failure_isolation_20261214.py": {
+      "sha256": "811e0ddc6e64b5087cf0ccad7658c7c7d0fb3946cf426a73c58604861188285f",
+      "bytes": 2670
+    },
     "execution/tests/test_promo_discovery_worker_isolation_v513.py": {
       "sha256": "fda68e41936984552e55a7699a0ab62fb421c83cb36bbfde7f7d4f726224b80e",
       "bytes": 2166
@@ -7792,8 +7796,8 @@
       "bytes": 9483
     },
     "update_promo_events.py": {
-      "sha256": "9045ef9969e0d65a04273b4752cd80cecad08e0f6087b99e537267e51ffa73e8",
-      "bytes": 82185
+      "sha256": "4b495f06c0797782263e1a612ce93123971509ca9200078d47de3baf9f6b6d33",
+      "bytes": 82508
     },
     "update_purchase_sources.py": {
       "sha256": "8538ee95280bb8b376bb14187103ce9a2d78ab480e1130bc0c383d7153584f0f",
