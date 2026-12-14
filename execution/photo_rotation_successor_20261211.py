@@ -164,52 +164,34 @@ def validate_diagnostics(source):
     current = live(MANIFEST)
     assert regular('HEAD',MANIFEST) == current
     entries = manifest(current)['files']
-    parent = '26f40f73801569bd5a33146897e97b2642658197'
-    tree = '83d370ab8eb1811ab05a08c8d79499bfd4fdc36a'
-    git('merge-base','--is-ancestor',candidate,parent)
-    rows = git('log','--ancestry-path','--format=%H %T %P',parent+'..HEAD')
-    [revision] = [r.split()[0] for r in rows.decode().splitlines() if r.split()[1:] == [tree,parent]]
-    delta = git('diff','--name-only','-z','--no-renames',parent,revision)
-    assert set(delta.decode().rstrip(chr(0)).split(chr(0))) == (DIAGNOSTICS - {SUPERVISOR}) | {MANIFEST}
-    updated = manifest(regular(parent,MANIFEST))
-    updated['generated_at'] = '2026-12-13T15:06:15+00:00'
-    status_parent = '26c62b1476336c81079b7383e7b71156b4568eb4'
-    status_tree = '526081087ed74cd67135f391e927fd9ca9a07177'
-    git('merge-base','--is-ancestor',revision,status_parent)
-    [status_revision] = [r.split()[0] for r in rows.decode().splitlines()
-                         if r.split()[1:] == [status_tree,status_parent]]
-    status_delta = git('diff','--name-only','-z','--no-renames',status_parent,status_revision)
-    assert set(status_delta.decode().rstrip(chr(0)).split(chr(0))) == (DIAGNOSTICS - {SUPERVISOR}) | {MANIFEST}
-    status_manifest = manifest(regular(status_parent,MANIFEST))
-    status_manifest['generated_at'] = '2026-12-13T23:56:32+00:00'
-    run_parent = 'df02a48b4f347ae718337f44d0a5525764ebe29d'
-    run_tree = '5918a336537df3c5acab830c18b97b54acf41eb9'
-    git('merge-base','--is-ancestor',status_revision,run_parent)
-    [run_revision] = [r.split()[0] for r in rows.decode().splitlines()
-                      if r.split()[1:] == [run_tree,run_parent]]
-    run_delta = git('diff','--name-only','-z','--no-renames',run_parent,run_revision)
-    assert set(run_delta.decode().rstrip(chr(0)).split(chr(0))) == (DIAGNOSTICS - {SUPERVISOR}) | {MANIFEST}
-    run_manifest = manifest(regular(run_parent,MANIFEST))
-    run_manifest['generated_at'] = '2026-12-14T02:03:00+00:00'
-    for name in DIAGNOSTICS:
-        original = regular(candidate,name)
-        assert regular(parent,name) == original, name
-        assert updated['files'][name] == pin(original), name
-        expected['files'][name] = pin(original)
-        data = regular(revision,name)
-        updated['files'][name] = pin(data)
-        assert regular(status_parent,name) == data
-        assert status_manifest['files'][name] == pin(data)
-        data = regular(status_revision,name)
-        status_manifest['files'][name] = pin(data)
-        assert regular(run_parent,name) == data
-        assert run_manifest['files'][name] == pin(data)
-        data = regular(run_revision,name)
-        run_manifest['files'][name] = pin(data)
-        assert regular('HEAD',name) == live(name) == data, name
-        assert entries[name] == pin(data)
-    assert run_manifest == manifest(regular(run_revision,MANIFEST))
-    assert status_manifest == manifest(regular(status_revision,MANIFEST))
-    assert updated == manifest(regular(revision,MANIFEST))
+    # Exact parent, reviewed tree and manifest timestamp for each diagnostic change.
+    changes = (
+        ('26f40f73801569bd5a33146897e97b2642658197', '83d370ab8eb1811ab05a08c8d79499bfd4fdc36a', '2026-12-13T15:06:15+00:00'),
+        ('26c62b1476336c81079b7383e7b71156b4568eb4', '526081087ed74cd67135f391e927fd9ca9a07177', '2026-12-13T23:56:32+00:00'),
+        ('df02a48b4f347ae718337f44d0a5525764ebe29d', '5918a336537df3c5acab830c18b97b54acf41eb9', '2026-12-14T02:03:00+00:00'),
+        ('8b1dbb6c48c2a012b36d9b790f7433a853905f77', 'ed1c80c69050d2cbec6aa55961d3375977430f72', '2026-12-14T04:49:11+00:00'),
+    )
+    rows = git('log','--ancestry-path','--format=%H %T %P',changes[0][0]+'..HEAD')
+    commits = [r.split() for r in rows.decode().splitlines()]
+    previous = candidate
+    data = {name:regular(candidate,name) for name in DIAGNOSTICS}
+    expected['files'].update({name:pin(raw) for name,raw in data.items()})
     assert expected == manifest(regular(candidate,MANIFEST))
+    for parent, tree, timestamp in changes:
+        git('merge-base','--is-ancestor',previous,parent)
+        [revision] = [r[0] for r in commits if r[1:] == [tree,parent]]
+        delta = git('diff','--name-only','-z','--no-renames',parent,revision)
+        assert set(delta.decode().rstrip(chr(0)).split(chr(0))) == (DIAGNOSTICS - {SUPERVISOR}) | {MANIFEST}
+        updated = manifest(regular(parent,MANIFEST))
+        updated['generated_at'] = timestamp
+        for name in DIAGNOSTICS:
+            assert regular(parent,name) == data[name], name
+            assert updated['files'][name] == pin(data[name]), name
+            data[name] = regular(revision,name)
+            updated['files'][name] = pin(data[name])
+        assert updated == manifest(regular(revision,MANIFEST))
+        previous = revision
+    for name, raw in data.items():
+        assert regular('HEAD',name) == live(name) == raw, name
+        assert entries[name] == pin(raw)
     return True
