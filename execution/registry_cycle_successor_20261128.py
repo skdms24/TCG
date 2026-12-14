@@ -96,6 +96,8 @@ def scope_successor_evidence(root, reader, pinning, name, previous_pin, previous
             assert pinning(base,path,pin)==combined[path],path
             pin={'blob': 'a9fccf6ac9e3110394ed24e82500050e36b47f1e', 'bytes': 80798, 'sha256': 'fdd64551b879f12eaea0527dcbad8760b820a3d7a3039c9744905c556309ed02'}
             approved=pinning(candidate,path,pin)
+            if live != approved:
+                approved,pin=_integration_status_successor(approved)
             assert live==approved==pinning('HEAD',path,pin),path
             combined[path],live_pins[path]=approved,pin
         else:
@@ -327,3 +329,41 @@ def validate_registry_cycle_successor(prior_digest):
     assert git('show','HEAD:'+name)==raw,'uncommitted review source'
     assert manifest[name]=={'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()}
     return True
+
+# Exact validation-only descendant; the scope and HTTP-budget pins above stay immutable.
+def _integration_status_successor(previous):
+    from execution.event_category_copy_successor_20261206 import checked_manifest, current_file, manifest_entry, regular
+    base = "26f40f73801569bd5a33146897e97b2642658197"
+    tree = "b449138b75b4314b7a9958425537f1d5a22f5cad"
+    runtime = "auto_update_all.py"
+    test = "execution/tests/test_integration_result_status_20261214.py"
+    manifest = "integrity_manifest.json"
+    git("merge-base", "--is-ancestor", base, "HEAD")
+    rows = [line.split() for line in git("log", "--ancestry-path", "--max-count=128",
+            "--format=%H %T %P", base+"..HEAD").decode().splitlines()]
+    matches = [row[0] for row in rows if row[1:] == [tree, base]]
+    assert len(matches) == 1, "exact integration-status tree missing"
+    candidate = matches[0]
+    assert git("rev-list", "--parents", "-n1", candidate).decode().split() == [candidate, base]
+    names = set(git("diff", "--name-only", "-z", "--no-renames", base, candidate).decode().split("\0"))
+    assert names == {runtime, test, manifest, ""}
+    old, old_pin = regular(base, runtime)
+    assert old == previous
+    before = checked_manifest(regular(base, manifest)[0])
+    functional = checked_manifest(regular(candidate, manifest)[0])
+    live_raw = current_file(manifest)
+    assert live_raw == regular("HEAD", manifest)[0]
+    live = checked_manifest(live_raw)
+    assert before["files"][runtime] == manifest_entry(old_pin)
+    assert test not in before["files"] and not git("ls-tree", "-z", base, "--", test)
+    before["generated_at"] = functional["generated_at"]
+    approved = {}
+    for path in (runtime, test):
+        raw, pin = regular(candidate, path)
+        assert raw == regular("HEAD", path)[0] == current_file(path), path
+        entry = manifest_entry(pin)
+        assert live["files"][path] == entry, path
+        before["files"][path] = entry
+        approved[path] = raw, pin
+    assert before == functional
+    return approved[runtime]

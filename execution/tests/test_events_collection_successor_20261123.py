@@ -185,4 +185,6 @@ def load_tests(loader, tests, pattern):
         "execution.tests.test_registry_validation_scope_20261202"))
     tests.addTests(loader.loadTestsFromName(
         "execution.tests.test_event_category_copy_20261206"))
+    tests.addTests(loader.loadTestsFromName(
+        "execution.tests.test_integration_result_status_20261214"))
     return tests
