@@ -61,6 +61,32 @@ EXPANDED_FILES = {
 CAPACITY_FILES = {COLLECTOR, LIBRARY, "execution/tests/test_tablet_unified_runtime_v889.py"}
 
 
+CURSOR_FILES = {COLLECTOR, "execution/tests/test_image_metadata_enrichment.py"}
+
+
+@head_validation_request(share_objects=True)
+@live_request
+def cursor_revision():
+    base = "26f40f73801569bd5a33146897e97b2642658197"
+    tree = "fb100787952786ee2ea79feff82e4e6dfc563682"
+    git("merge-base", "--is-ancestor", EXPANDED, base)
+    rows = git("log", "--ancestry-path", "--format=%H %T %P", base+"..HEAD")
+    matches = [r.split()[0] for r in rows.decode().splitlines() if r.split()[1:] == [tree, base]]
+    assert len(matches) == 1, "missing exact cursor revision"
+    revision = matches[0]
+    delta = git("diff", "--no-renames", "--name-only", "-z", base, revision)
+    assert set(delta.decode().rstrip(chr(0)).split(chr(0))) == CURSOR_FILES | {MANIFEST}
+    expected = manifest(regular(base, MANIFEST))
+    expected["generated_at"] = "2026-12-14T00:48:24+00:00"
+    for name in CURSOR_FILES:
+        before = regular(CAPACITY if name == COLLECTOR else CANDIDATE, name)
+        assert regular(base, name) == before
+        assert expected["files"][name] == pin(before)
+        expected["files"][name] = pin(regular(revision, name))
+    assert expected == manifest(regular(revision, MANIFEST))
+    return revision
+
+
 @head_validation_request(share_objects=True)
 @live_request
 def validate_capacity():
@@ -88,8 +114,11 @@ def validate_capacity():
     for path in sorted(EXPANDED_FILES | CAPACITY_FILES):
         assert expanded["files"][path] == pin(regular(EXPANDED_BASE, path))
         after = regular(EXPANDED, path)
-        assert regular("HEAD", path) == live(path) == after, path
         expanded["files"][path] = pin(after)
+        if path == COLLECTOR:
+            assert after == regular(CAPACITY, path)
+            after = regular(cursor_revision(), path)
+        assert regular("HEAD", path) == live(path) == after, path
         assert entries[path] == pin(after), path
     assert manifest(regular(EXPANDED, MANIFEST)) == expanded
     return True
@@ -129,8 +158,8 @@ def reviewed_rotation_paths(paths, *, source):
         assert expected["files"][path] == pin(before)
         after = regular(CANDIDATE, path)
         expected["files"][path] = pin(after)
-        if path == COLLECTOR:
-            after = regular(CAPACITY, path)
+        if path in CURSOR_FILES:
+            after = regular(cursor_revision(), path)
         assert regular("HEAD", path) == live(path) == after, f"unreviewed rotation bytes: {path}"
         assert current[path] == pin(after), f"unreviewed rotation manifest: {path}"
     assert manifest(regular(CANDIDATE, MANIFEST)) == expected, "unreviewed rotation manifest delta"
