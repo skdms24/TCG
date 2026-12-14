@@ -21,15 +21,34 @@ def checkout_history_evidence(git, pinned, previous, previous_pin, live):
     assert pinned(BASE, WORKFLOW, previous_pin) == previous
     assert previous.count(OLD) == 1 and NEW not in previous
     reviewed = previous.replace(OLD, NEW, 1)
-    assert live == reviewed, "unreviewed static refresh workflow"
+
     info = {"bytes": len(reviewed), "sha256": hashlib.sha256(reviewed).hexdigest()}
     blob = git("rev-parse", CANDIDATE + ":" + WORKFLOW).decode().strip()
     pin = {"blob": blob, **info}
-    assert pinned(CANDIDATE, WORKFLOW, pin) == reviewed == pinned("HEAD", WORKFLOW, pin)
+    assert pinned(CANDIDATE, WORKFLOW, pin) == reviewed
     expected = json.loads(git("show", BASE + ":" + MANIFEST))
     target = json.loads(git("show", CANDIDATE + ":" + MANIFEST))
     assert expected["files"][WORKFLOW] == {k: previous_pin[k] for k in info}
     expected["files"][WORKFLOW] = info
     expected["generated_at"] = target["generated_at"]
     assert expected == target, "unreviewed checkout history manifest delta"
-    return reviewed, pin
+    parent = "a8ccd5546227fbe30ce1b970c5892b74c38814b1"
+    tree = "8e4187fde19129d368871f00ffb82bf04f2deaf9"
+    git("merge-base", "--is-ancestor", CANDIDATE, parent)
+    rows = git("log", "--ancestry-path", "--format=%H %T %P", parent + "..HEAD")
+    matches = [r.split()[0] for r in rows.decode().splitlines() if r.split()[1:] == [tree, parent]]
+    assert len(matches) == 1, "missing exact timeout recovery change"
+    revision = matches[0]
+    assert pinned(parent, WORKFLOW, pin) == reviewed
+    delta = git("diff", "--no-renames", "--name-only", "-z", parent, revision)
+    assert set(delta.decode().rstrip(chr(0)).split(chr(0))) == {WORKFLOW, MANIFEST}
+    updated = json.loads(git("show", parent + ":" + MANIFEST))
+    assert updated["files"][WORKFLOW] == info
+    revised = json.loads(git("show", revision + ":" + MANIFEST))
+    updated["generated_at"] = revised["generated_at"]
+    updated["files"][WORKFLOW] = revised["files"][WORKFLOW]
+    assert updated == revised
+    blob = git("rev-parse", revision + ":" + WORKFLOW).decode().strip()
+    pin = {"blob": blob, **revised["files"][WORKFLOW]}
+    assert live == pinned(revision, WORKFLOW, pin) == pinned("HEAD", WORKFLOW, pin)
+    return live, pin

@@ -10,7 +10,10 @@ class StaticRefreshHistoryTests(unittest.TestCase):
     def test_exact_refresh_only_changes_checkout_depth(self):
         before = registry.git('show', f'{history.BASE}:{history.WORKFLOW}')
         current = (registry.ROOT / history.WORKFLOW).read_bytes()
-        self.assertEqual(current, before.replace(history.OLD, history.NEW))
+        self.assertEqual(registry.git('show', f'{history.CANDIDATE}:{history.WORKFLOW}'),
+                         before.replace(history.OLD, history.NEW))
+        self.assertIn(history.NEW, current)
+        self.assertNotIn(history.OLD, current)
         rows, _ = registry.publish_check_successor_evidence()
         self.assertEqual(current, rows[history.WORKFLOW])
 
@@ -36,3 +39,28 @@ class StaticRefreshHistoryTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, 'not a descendant'):
             history.checkout_history_evidence(git, registry.pinned, previous, previous_pin,
                                                previous.replace(history.OLD, history.NEW))
+
+    def recovery_needed(self, integration, stale=False):
+        import auto_update_all
+        import textwrap
+        workflow = (registry.ROOT / history.WORKFLOW).read_text()
+        code = workflow.split("for row in freshness if isinstance(row, dict)}\n", 1)[1].split("          if not needs_recovery:", 1)[0]
+        scope = dict(integration=integration, auto_update_all=auto_update_all,
+                     stale_codes={"STALE_SUPPLEMENTARY_SNAPSHOT"} if stale else set())
+        exec(textwrap.dedent(code), scope)
+        return scope["needs_recovery"]
+
+    def test_uncached_timeout_and_cached_recovery(self):
+        timeout = "TIMEOUT: __integration__ 180초 초과"
+        for msg in (timeout, timeout + " / " + timeout):
+            self.assertTrue(self.recovery_needed(dict(ok=False, error=msg)))
+        self.assertTrue(self.recovery_needed(dict(ok=True, degraded=True,
+            deferred_timeout_pending=True, timeout_only_cache_fallback=True)))
+        self.assertTrue(self.recovery_needed(dict(ok=True, degraded=False), stale=True))
+        self.assertFalse(self.recovery_needed(dict(ok=True, degraded=False)))
+
+    def test_stale_snapshot_cannot_hide_other_failure(self):
+        for error in ("KeyError after timeout", "HTTP 403", "TIMEOUT: __integration__ 90초 초과 / ValueError", None):
+            self.assertFalse(self.recovery_needed(dict(ok=False, error=error), stale=True))
+        self.assertFalse(self.recovery_needed(dict(ok=True, degraded=True, error="schema error")))
+        self.assertFalse(self.recovery_needed({}, stale=True))
