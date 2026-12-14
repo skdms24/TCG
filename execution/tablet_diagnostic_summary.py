@@ -184,10 +184,21 @@ def record(repo, directory, result):
                 payload = json.dumps(report, allow_nan=False, separators=(',',':')).encode()
                 if len(payload) > 2048:
                     return 'LOCAL_ONLY'
-            subprocess.run(['rclone','rcat','gdrive:TCG_Grader_Sync/receipts/'+NAME,
-                            '--retries','1','--low-level-retries','1','--timeout','8s'],
-                           input=payload, capture_output=True, check=True, timeout=15)
-            return 'SENT'
+            # Retry the same bounded snapshot once. Never reload a local file
+            # for delivery or count a transport failure as a new observation.
+            command = ['rclone','rcat','gdrive:TCG_Grader_Sync/receipts/'+NAME,
+                       '--retries','1','--low-level-retries','1','--timeout','8s']
+            for attempt in range(2):
+                try:
+                    subprocess.run(command, input=payload, capture_output=True,
+                                   check=True, timeout=15)
+                    return 'SENT'
+                except subprocess.TimeoutExpired:
+                    if attempt:
+                        return 'DELIVERY_PENDING'
+                    time.sleep(2)
+                    if not delivery_enabled(repo):
+                        return 'LOCAL_ONLY'
         except FileNotFoundError:
             return 'LOCAL_ONLY'
         except (OSError, subprocess.SubprocessError):

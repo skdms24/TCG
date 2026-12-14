@@ -37,8 +37,10 @@ class DiagnosticTests(unittest.TestCase):
 
     @patch.object(d,'delivery_enabled',return_value=True)
     @patch.object(subprocess,'run',side_effect=subprocess.TimeoutExpired('rclone',15))
-    def test_failure_retains_local(self,run,enabled):
+    @patch.object(d.time,'sleep')
+    def test_failure_retains_local(self,sleep,run,enabled):
         self.assertEqual('DELIVERY_PENDING',d.record(self.root,self.root,self.info))
+        self.assertEqual(2,run.call_count)
         self.assertTrue((self.root/d.NAME).is_file())
 
     def test_cloud_off_and_unrelated_cron_are_not_permission(self):
@@ -186,3 +188,33 @@ class DiagnosticTests(unittest.TestCase):
                                ('2026-12-13T23:00:15',False),('bad',False)]:
             (state/'autonomy-status.env').write_text('AUTONOMY_RESULT=HOLD\nAUTONOMY_LAST_RUN='+date)
             self.assertEqual(expected,'autonomy_at' in d.snapshot(self.root/'automation',self.info,1797210657))
+
+    @patch.object(d.time,'sleep')
+    @patch.object(d,'delivery_enabled',return_value=True)
+    @patch.object(subprocess,'run')
+    def test_timeout_reuses_redacted_payload_and_counts_once(self, run, enabled, sleep):
+        run.side_effect = [subprocess.TimeoutExpired('rclone',15), subprocess.CompletedProcess([],0)]
+        self.assertEqual('SENT',d.record(self.root,self.root,self.info))
+        self.assertEqual(2,run.call_count)
+        self.assertEqual(run.call_args_list[0],run.call_args_list[1])
+        payload=run.call_args.kwargs['input']
+        self.assertNotIn(b'PRIVATE',payload)
+        self.assertLessEqual(len(payload),2048)
+        self.assertEqual(1,json.loads(payload)['observations_24h'])
+        self.assertEqual('RECENT',d.record(self.root,self.root,self.info))
+        self.assertEqual(2,run.call_count)
+        sleep.assert_called_once()
+
+    @patch.object(d.time,'sleep')
+    @patch.object(d,'delivery_enabled',side_effect=[True,False])
+    @patch.object(subprocess,'run',side_effect=subprocess.TimeoutExpired('rclone',15))
+    def test_cloud_off_during_backoff_cancels_retry(self,run,enabled,sleep):
+        self.assertEqual('LOCAL_ONLY',d.record(self.root,self.root,self.info))
+        run.assert_called_once()
+        self.assertTrue((self.root/d.NAME).is_file())
+
+    @patch.object(d,'delivery_enabled',return_value=True)
+    @patch.object(subprocess,'run',side_effect=subprocess.CalledProcessError(1,'rclone'))
+    def test_unknown_delivery_failure_does_not_retry(self,run,enabled):
+        self.assertEqual('DELIVERY_PENDING',d.record(self.root,self.root,self.info))
+        run.assert_called_once()
