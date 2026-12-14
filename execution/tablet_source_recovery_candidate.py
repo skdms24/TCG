@@ -6,7 +6,7 @@ last-good state. This is a review contract, not a supervisor or state writer.
 from datetime import datetime, timedelta
 from math import isfinite
 
-from tablet_autonomous_evolution_v382 import DRIFT_HIGH, DRIFT_MEDIUM, load_state
+from tablet_autonomous_evolution_v382 import DRIFT_HIGH, DRIFT_MEDIUM, load_state, _digest, neural_calibration
 
 MIN_INTERVAL = timedelta(minutes=30)
 MAX_INTERVAL = timedelta(hours=6)
@@ -32,6 +32,11 @@ def _score(value):
 
 def _dimensions(kpis):
     data = _obj(_obj(kpis).get("dimensions"))
+    try:
+        if _obj(kpis).get("digest_sha256") != _digest(data):
+            return None
+    except (TypeError, ValueError, RecursionError):
+        return None
     scores = {name: _score(data.get(name)) for name in HEALTH_DIMENSIONS}
     return scores if all(value is not None for value in scores.values()) else None
 
@@ -41,6 +46,25 @@ def _consistent(dimensions, previous, drift):
     return all(_score(components.get(key)) == round(abs(dimensions[key] - previous[key]), 6)
                for key in ("source_health", "neural_consensus", "market_coverage",
                            "market_freshness", "resource_headroom"))
+
+
+def _calibration_status(report, baseline):
+    previous = _score(baseline.get("last_calibration_error"))
+    observed = _obj(report.get("v382_neural_calibration"))
+    try:
+        computed = neural_calibration(report)
+    except (ValueError, TypeError, OverflowError):
+        return "INVALID_CALIBRATION"
+    current = _score(computed.get("mean_absolute_error"))
+    if current is None or _score(observed.get("mean_absolute_error")) is None:
+        return "INSUFFICIENT_VERIFIED_CALIBRATION"
+    if previous is None:
+        return "MISSING_BASELINE_CALIBRATION"
+    if any(observed.get(k) != v for k, v in computed.items()):
+        return "INCONSISTENT_CALIBRATION"
+    if current != previous:
+        return "CALIBRATION_CHANGED"
+    return "MEASURED_UNCHANGED"
 
 
 def _source_sample(report, baseline, baseline_dimensions):
@@ -65,6 +89,7 @@ def _source_sample(report, baseline, baseline_dimensions):
         or _obj(state.get("write")).get("written") is not False
         or policy.get("corruption_hold") is not False
         or calibration.get("hold_recommended") is not False
+        or _calibration_status(report, baseline) != "MEASURED_UNCHANGED"
         or reliability.get("quarantine_recommended") is not False
         or scheduler.get("resource_state") != "NORMAL"
         or dimensions is None
@@ -148,6 +173,7 @@ def recheck():
     eligible = (baseline.get("quarantines") == {}
                 and _source_sample(report, baseline, previous) is not None)
     return {**hold, "status": "SINGLE_OBSERVATION_ONLY" if eligible else "OBSERVATION_HOLD",
+            "calibration_check": _calibration_status(report, baseline),
             "signed_source_change": round(current["source_health"] - previous["source_health"], 6),
             "source_health": current["source_health"], "baseline_source_health": previous["source_health"],
             "recovery_selected": _obj(report.get("v382_autonomous_gate")).get("recovery_action") is True}
