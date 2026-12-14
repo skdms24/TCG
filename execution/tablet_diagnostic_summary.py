@@ -72,12 +72,18 @@ def snapshot(directory, result, now):
             if isinstance(sources, dict):
                 from tablet_image_auto_v2 import SUPPORTED
                 data['source_errors'] = {}
+                waits = []
                 for game, region in sorted(SUPPORTED):
                     key = game+'|'+region
                     entry = sources.get(key)
+                    # Only the exact region-qualified policy message identifies a wait.
+                    if isinstance(entry, dict) and key + ': 출처 요청 예산 도달' in issues:
+                        waits.append(key)
                     n = entry.get('errors') if isinstance(entry, dict) else None
                     if type(n) is int and 0 < n <= 10**7:
                         data['source_errors'][key] = n
+                if waits:
+                    data['budget_wait_sources'] = waits
             codes = sorted(set(hints) & REASONS)
             if any(isinstance(msg,str) and '보관함 목록 용량' in msg for msg in issues):
                 codes.append('INDEX_FULL')
@@ -177,13 +183,14 @@ def record(repo, directory, result):
             if not delivery_enabled(repo):
                 return 'LOCAL_ONLY'
             payload = json.dumps(report, allow_nan=False, separators=(',',':')).encode()
-            if len(payload) > 2048:
-                # Preserve the original bounded report when new optional detail grows.
-                for key in ('source_errors','detail_hints','recovery'):
-                    latest.pop(key, None)
+            # Shed optional fields one at a time, retaining actual error counts last.
+            for key in ('budget_wait_sources','detail_hints','recovery','source_errors'):
+                if len(payload) <= 2048:
+                    break
+                latest.pop(key, None)
                 payload = json.dumps(report, allow_nan=False, separators=(',',':')).encode()
-                if len(payload) > 2048:
-                    return 'LOCAL_ONLY'
+            if len(payload) > 2048:
+                return 'LOCAL_ONLY'
             # Retry the same bounded snapshot once. Never reload a local file
             # for delivery or count a transport failure as a new observation.
             command = ['rclone','rcat','gdrive:TCG_Grader_Sync/receipts/'+NAME,

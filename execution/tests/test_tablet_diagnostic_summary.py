@@ -218,3 +218,28 @@ class DiagnosticTests(unittest.TestCase):
     def test_unknown_delivery_failure_does_not_retry(self,run,enabled):
         self.assertEqual('DELIVERY_PENDING',d.record(self.root,self.root,self.info))
         run.assert_called_once()
+
+    @patch.object(d,'delivery_enabled',return_value=True)
+    @patch.object(subprocess,'run')
+    def test_budget_wait_is_distinct_from_source_error(self,run,enabled):
+        self.data['last_result'].update(
+            issues=['mtg|US: 출처 요청 예산 도달']*2 + ['onepiece|CN-T: 출처 요청 예산 도달',
+                'PRIVATE: 출처 요청 예산 도달','Scryfall: 출처 요청 예산 도달',
+                'pokemon|US: 출처 요청 예산 도달 PRIVATE',None],
+            per_source={'mtg|US':{'errors':0},'onepiece|CN-T':{'errors':0},'pokemon|US':{'errors':1}})
+        self.assertEqual('SENT',d.record(self.root,self.root,self.info))
+        payload=run.call_args.kwargs['input']
+        self.assertNotIn(b'PRIVATE',payload)
+        result=json.loads(payload)['snapshot']
+        self.assertEqual(['mtg|US','onepiece|CN-T'],result['budget_wait_sources'])
+        self.assertEqual({'pokemon|US':1},result['source_errors'])
+
+    @patch.object(d,'delivery_enabled',return_value=True)
+    @patch.object(subprocess,'run')
+    def test_drop_optional_waits_before_error_evidence(self,run,enabled):
+        with patch.object(d,'snapshot',return_value={'collection':'LAST_RESULT','supervisor':'HOLD',
+                'source_errors':{'mtg|US':1},'budget_wait_sources':['x'*2100]}):
+            self.assertEqual('SENT',d.record(self.root,self.root,self.info))
+        payload=run.call_args.kwargs['input']
+        self.assertLessEqual(len(payload),2048)
+        self.assertEqual({'mtg|US':1},json.loads(payload)['snapshot']['source_errors'])
