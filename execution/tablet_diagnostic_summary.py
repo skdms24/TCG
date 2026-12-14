@@ -16,6 +16,27 @@ NAME = 'TCG_TABLET_DIAGNOSTICS_V1.json'
 AUTONOMY_FAILURES = frozenset({'PRECHECK_FAILED', 'SELFTEST_FAILED', 'FAILED', 'ERROR'})
 
 
+def _run_time(value, now):
+    try:
+        dt = datetime.fromisoformat(value)
+        if dt.tzinfo and 1 <= dt.timestamp() <= now:
+            return int(dt.timestamp())
+    except (TypeError, ValueError, OverflowError, OSError):
+        pass
+    return None
+
+
+def _sample(at, codes, data, now):
+    sample = {'at':at, 'codes':sorted(codes)}
+    for key in ('collection_at','autonomy_at'):
+        stamp = data.get(key)
+        if type(stamp) is int and 0 < stamp <= at and now - stamp < 86400:
+            sample[key] = stamp
+    if 'collection_at' in sample and data.get('zero_save_error') is True:
+        sample['zero_save_error'] = True
+    return sample
+
+
 def snapshot(directory, result, now):
     data = {'at': int(now), 'supervisor': 'HOLD', 'collection': 'UNAVAILABLE',
             'autonomy': 'UNKNOWN', 'learning_ok': None}
@@ -38,12 +59,15 @@ def snapshot(directory, result, now):
             hints = summary['hint_counts']
             data['detail_hints'] = summary['detail_hint_counts']
             # A report can repeat the same collection for several hours.
-            try:
-                dt = datetime.fromisoformat(last.get('run_at'))
-                if dt.tzinfo and 0 < dt.timestamp() <= now:
-                    data['collection_at'] = int(dt.timestamp())
-            except (TypeError, ValueError, OverflowError, OSError):
-                pass
+            stamp = _run_time(last.get('run_at'), now)
+            if stamp is not None:
+                data['collection_at'] = stamp
+                interval = result.get('collection_interval_seconds')
+                job = auto.get('job')
+                if (data['supervisor'] == 'SUPERVISING' and auto.get('auto_enabled') is True
+                        and isinstance(job, dict) and job.get('running') is False
+                        and type(interval) is int and interval > 0 and now-stamp >= 2*interval):
+                    data['collection_late'] = True
             sources = last.get('per_source')
             if isinstance(sources, dict):
                 from tablet_image_auto_v2 import SUPPORTED
@@ -72,6 +96,9 @@ def snapshot(directory, result, now):
             outcome = 'PASS'
         if outcome in ('PASS', 'HOLD') or outcome in AUTONOMY_FAILURES:
             data['autonomy'] = outcome
+            stamp = _run_time(fields.get('AUTONOMY_LAST_RUN'), now)
+            if stamp is not None:
+                data['autonomy_at'] = stamp
         path = Path(fields.get('AUTONOMY_LOG', ''))
         if (outcome == 'HOLD' and path.parent == state/'logs' and not state.is_symlink()
                 and not path.parent.is_symlink() and re.fullmatch(r'autonomy-\d{8}-\d{6}\.log',path.name)):
@@ -122,7 +149,7 @@ def record(repo, directory, result):
         for item in prior[-23:] if isinstance(prior,list) else []:
             if (isinstance(item,dict) and type(item.get('at')) is int and
                     0 < now-item['at'] < 86400 and isinstance(item.get('codes'),list)):
-                samples.append({'at':item['at'], 'codes':[c for c in sorted(allowed) if c in item['codes']]})
+                samples.append(_sample(item['at'], [c for c in allowed if c in item['codes']], item, now))
         latest = report['snapshot']
         codes = set(latest.get('codes',[]))
         if latest.get('autonomy') in AUTONOMY_FAILURES:
@@ -130,7 +157,16 @@ def record(repo, directory, result):
         if latest.get('high_drift'): codes.add('HIGH_DRIFT')
         if latest['collection']=='UNAVAILABLE': codes.add('NO_SNAPSHOT')
         if latest['supervisor']=='HOLD': codes.add('SUPERVISOR_HOLD')
-        samples.append({'at':int(now),'codes':sorted(codes)})
+        counts = latest.get('counts', {})
+        failed = counts.get('saved') == 0 and counts.get('errors', 0) > 0
+        samples.append(_sample(int(now), codes, dict(latest, zero_save_error=failed), now))
+        # Count only distinct execution times seen by this supervisor.
+        report['observed_runs_24h'] = {
+            'collection':len({s['collection_at'] for s in samples if 'collection_at' in s}),
+            'zero_save_errors':len({s['collection_at'] for s in samples if s.get('zero_save_error')}),
+            'high_drift':len({s['autonomy_at'] for s in samples
+                              if 'autonomy_at' in s and 'HIGH_DRIFT' in s['codes']}),
+        }
         atomic_write_json(history,samples)
         report['observations_24h'] = len(samples)
         report['issue_observations_24h'] = {c:sum(c in item['codes'] for item in samples)

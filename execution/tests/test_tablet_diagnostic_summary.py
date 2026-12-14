@@ -141,3 +141,48 @@ class DiagnosticTests(unittest.TestCase):
         self.assertLessEqual(len(payload),2048)
         self.assertNotIn(b'PRIVATE',payload)
         self.assertEqual(111,json.loads(payload)['snapshot']['collection_at'])
+
+    def observed(self, previous, latest):
+        (self.root/'diagnostic-hours.json').write_text(json.dumps(previous))
+        with patch.object(d,'snapshot',return_value=latest), patch.object(
+                d,'delivery_enabled',return_value=True), patch.object(subprocess,'run') as send:
+            self.assertEqual('SENT',d.record(self.root,self.root,self.info))
+            payload=send.call_args.kwargs['input']
+            self.assertLessEqual(len(payload),2048)
+            return json.loads(payload)['observed_runs_24h']
+
+    def test_hourly_readback_does_not_multiply_runs(self):
+        now=int(d.time.time())
+        old=dict(at=now-3600,codes=['HIGH_DRIFT'],collection_at=now-7200,
+                 autonomy_at=now-8000,zero_save_error=True)
+        latest=dict(collection='LAST_RESULT',supervisor='SUPERVISING',high_drift=True,
+                    collection_at=now-7200,autonomy_at=now-8000,counts=dict(saved=0,errors=1))
+        self.assertEqual(dict(collection=1,zero_save_errors=1,high_drift=1),
+                         self.observed([old,dict(old,at=now-500)],latest))
+
+    def test_distinct_runs_exclude_stale_malformed_and_unattributed(self):
+        now=int(d.time.time())
+        old=[dict(at=now-3600,codes=['HIGH_DRIFT'],collection_at=t,autonomy_at=t,
+                  zero_save_error=True) for t in (True,'PRIVATE',now+300,now-90000,now-7200)]
+        latest=dict(collection='LAST_RESULT',supervisor='SUPERVISING',high_drift=True,
+                    collection_at=now-300,counts=dict(saved=36,errors=1))
+        self.assertEqual(dict(collection=2,zero_save_errors=1,high_drift=1),
+                         self.observed(old,latest))
+
+    def test_delayed_collection_requires_enabled_idle_supervisor(self):
+        now=1797210657
+        self.data['last_result']['run_at']='2026-12-13T12:43:35+00:00'
+        self.data.update(auto_enabled=True,job={'running':False})
+        info=dict(status='SUPERVISING',collection_interval_seconds=21600)
+        self.assertTrue(d.snapshot(self.root,info,now)['collection_late'])
+        for enabled,running in ((False,False),(True,True),(None,False)):
+            self.data.update(auto_enabled=enabled,job={'running':running})
+            self.assertNotIn('collection_late',d.snapshot(self.root,info,now))
+
+    def test_autonomy_timestamp_requires_offset_and_known_outcome(self):
+        state=self.root/'scheduled-update'
+        state.mkdir()
+        for date, expected in [('2026-12-13T23:00:15+0900',True),
+                               ('2026-12-13T23:00:15',False),('bad',False)]:
+            (state/'autonomy-status.env').write_text('AUTONOMY_RESULT=HOLD\nAUTONOMY_LAST_RUN='+date)
+            self.assertEqual(expected,'autonomy_at' in d.snapshot(self.root/'automation',self.info,1797210657))
