@@ -64,3 +64,25 @@ class StaticRefreshHistoryTests(unittest.TestCase):
             self.assertFalse(self.recovery_needed(dict(ok=False, error=error), stale=True))
         self.assertFalse(self.recovery_needed(dict(ok=True, degraded=True, error="schema error")))
         self.assertFalse(self.recovery_needed({}, stale=True))
+
+    def test_recovery_requires_explicit_clean_result_before_publication(self):
+        import json
+        import textwrap
+        workflow = (registry.ROOT / history.WORKFLOW).read_text()
+        check = workflow.split("result = auto_pipeline_runner.run_pipeline()\n", 1)[1]
+        check = textwrap.dedent(check.split("          post_freshness =", 1)[0])
+        clean = dict(ok=True, degraded=False, failure_count=0)
+        def verify(result):
+            exec(check, dict(result=result, json=json, print=lambda *args, **kwargs: None))
+        verify(clean)
+        for field, values in [('degraded', [None, 0, 'false', True]),
+                              ('failure_count', [None, False, 1, -1, '0']),
+                              ('ok', [False, None, 1, 'true'])]:
+            for value in values + ['missing']:
+                result = dict(clean)
+                if value == 'missing':
+                    del result[field]
+                else:
+                    result[field] = value
+                with self.subTest(field=field, value=value), self.assertRaises(SystemExit):
+                    verify(result)

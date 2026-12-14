@@ -32,23 +32,30 @@ def checkout_history_evidence(git, pinned, previous, previous_pin, live):
     expected["files"][WORKFLOW] = info
     expected["generated_at"] = target["generated_at"]
     assert expected == target, "unreviewed checkout history manifest delta"
-    parent = "a8ccd5546227fbe30ce1b970c5892b74c38814b1"
-    tree = "8e4187fde19129d368871f00ffb82bf04f2deaf9"
-    git("merge-base", "--is-ancestor", CANDIDATE, parent)
-    rows = git("log", "--ancestry-path", "--format=%H %T %P", parent + "..HEAD")
-    matches = [r.split()[0] for r in rows.decode().splitlines() if r.split()[1:] == [tree, parent]]
-    assert len(matches) == 1, "missing exact timeout recovery change"
-    revision = matches[0]
-    assert pinned(parent, WORKFLOW, pin) == reviewed
-    delta = git("diff", "--no-renames", "--name-only", "-z", parent, revision)
-    assert set(delta.decode().rstrip(chr(0)).split(chr(0))) == {WORKFLOW, MANIFEST}
-    updated = json.loads(git("show", parent + ":" + MANIFEST))
-    assert updated["files"][WORKFLOW] == info
-    revised = json.loads(git("show", revision + ":" + MANIFEST))
-    updated["generated_at"] = revised["generated_at"]
-    updated["files"][WORKFLOW] = revised["files"][WORKFLOW]
-    assert updated == revised
-    blob = git("rev-parse", revision + ":" + WORKFLOW).decode().strip()
-    pin = {"blob": blob, **revised["files"][WORKFLOW]}
-    assert live == pinned(revision, WORKFLOW, pin) == pinned("HEAD", WORKFLOW, pin)
+    changes = (
+        ("a8ccd5546227fbe30ce1b970c5892b74c38814b1", "8e4187fde19129d368871f00ffb82bf04f2deaf9"),
+        ("74b6755e2ec03199975fe94a9ce6fb5f52e79e8e", "f94075762343b8e3f2bdedf5e0063698f28cf07d"),
+    )
+    prior = CANDIDATE
+    for parent, tree in changes:
+        git("merge-base", "--is-ancestor", prior, parent)
+        rows = git("log", "--ancestry-path", "--format=%H %T %P", parent + "..HEAD")
+        matches = [r.split()[0] for r in rows.decode().splitlines() if r.split()[1:] == [tree, parent]]
+        assert len(matches) == 1, "missing exact timeout recovery change"
+        revision = matches[0]
+        assert pinned(parent, WORKFLOW, pin) == reviewed
+        delta = git("diff", "--no-renames", "--name-only", "-z", parent, revision)
+        assert set(delta.decode().rstrip(chr(0)).split(chr(0))) == {WORKFLOW, MANIFEST}
+        updated = json.loads(git("show", parent + ":" + MANIFEST))
+        assert updated["files"][WORKFLOW] == info
+        revised = json.loads(git("show", revision + ":" + MANIFEST))
+        updated["generated_at"] = revised["generated_at"]
+        updated["files"][WORKFLOW] = revised["files"][WORKFLOW]
+        assert updated == revised
+        blob = git("rev-parse", revision + ":" + WORKFLOW).decode().strip()
+        pin = {"blob": blob, **revised["files"][WORKFLOW]}
+        reviewed = pinned(revision, WORKFLOW, pin)
+        info = revised["files"][WORKFLOW]
+        prior = revision
+    assert live == reviewed == pinned("HEAD", WORKFLOW, pin)
     return live, pin
