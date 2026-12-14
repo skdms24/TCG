@@ -1221,8 +1221,11 @@ def run_all(trigger: str = "manual", selected_files=None, progress_callback=None
             )
             raise RuntimeError(detail)
         extra=json.loads(safe_read_text(integration_out)); integration_out.unlink(missing_ok=True)
-        ok=bool(extra.get('ok', True))
-        degraded=bool(extra.get('degraded', False))
+        if (not isinstance(extra, dict) or type(extra.get('ok')) is not bool
+                or type(extra.get('degraded')) is not bool):
+            raise ValueError('integration result status schema')
+        ok=extra['ok']
+        degraded=extra['degraded']
         errors=[auto_repair_engine.redact_sensitive(x,600) for x in (extra.get('errors') or []) if str(x).strip()]
         return {"ok":ok,"degraded":degraded,
                 "candidate_count":sum(len(x.get('results',[])) for x in extra.get('queries',[]))
