@@ -90,7 +90,52 @@ def validate_category_copy(root, name, previous):
     raw = current_file(MANIFEST)
     assert raw == regular("HEAD", MANIFEST)[0], "uncommitted category copy manifest"
     manifest = checked_manifest(raw)
+    current = {}
     for changed, (_, new, pin) in reviewed.items():
-        assert current_file(changed) == regular("HEAD", changed)[0] == new, changed
+        live = current_file(changed)
+        if changed == "update_promo_events.py" and live != new:
+            new, pin = _validate_discovery_budget_successor(new, manifest)
+        assert live == regular("HEAD", changed)[0] == new, changed
         assert manifest["files"][changed] == manifest_entry(pin), changed
-    return reviewed[name][1:]
+        current[changed] = new, pin
+    return current[name]
+
+
+# Exact descendant for index scan and error-label isolation. The category
+# snapshot and all original file pins above remain immutable.
+_DISCOVERY_BASE = "26f40f73801569bd5a33146897e97b2642658197"
+_DISCOVERY_TREE = "1523dbe3ff72b538aaf8868aa583da6cc4aa1dd2"
+_DISCOVERY_RUNTIME = "update_promo_events.py"
+_DISCOVERY_TEST = "execution/tests/test_promo_discovery_failure_isolation_20261214.py"
+
+
+def _validate_discovery_budget_successor(previous, live_manifest):
+    git("merge-base", "--is-ancestor", _DISCOVERY_BASE, "HEAD")
+    ancestry = [line.split() for line in git("log", "--ancestry-path",
+                "--max-count=128", "--format=%H %T %P",
+                _DISCOVERY_BASE + "..HEAD").decode().splitlines()]
+    matches = [row[0] for row in ancestry if row[1:] == [_DISCOVERY_TREE, _DISCOVERY_BASE]]
+    assert len(matches) == 1, "missing exact event discovery-budget tree"
+    candidate = matches[0]
+    assert git("rev-list", "--parents", "-n1", candidate).decode().split() == [candidate, _DISCOVERY_BASE]
+    paths = {_DISCOVERY_RUNTIME, _DISCOVERY_TEST}
+    changed = set(git("diff", "--name-only", "-z", "--no-renames",
+                      _DISCOVERY_BASE, candidate).decode().split("\0"))
+    assert changed == paths | {MANIFEST, ""}, "unexpected discovery-budget scope"
+    base_manifest = checked_manifest(regular(_DISCOVERY_BASE, MANIFEST)[0])
+    old_raw, old_pin = regular(_DISCOVERY_BASE, _DISCOVERY_RUNTIME)
+    assert old_raw == previous, "event category successor preimage"
+    assert base_manifest["files"][_DISCOVERY_RUNTIME] == manifest_entry(old_pin)
+    assert _DISCOVERY_TEST not in base_manifest["files"]
+    assert not git("ls-tree", "-z", _DISCOVERY_BASE, "--", _DISCOVERY_TEST)
+    proposal = checked_manifest(regular(candidate, MANIFEST)[0])
+    base_manifest["generated_at"] = proposal["generated_at"]
+    result = {}
+    for path in sorted(paths):
+        raw, pin = regular(candidate, path)
+        assert current_file(path) == regular("HEAD", path)[0] == raw, path
+        assert live_manifest["files"][path] == manifest_entry(pin), path
+        base_manifest["files"][path] = manifest_entry(pin)
+        result[path] = raw, pin
+    assert base_manifest == proposal, "unexpected historical discovery-budget manifest delta"
+    return result[_DISCOVERY_RUNTIME]
