@@ -372,9 +372,22 @@ def _integration_status_successor(previous):
     before = checked_manifest(regular(parent, manifest)[0])
     functional = checked_manifest(regular(revision, manifest)[0])
     before["generated_at"] = functional["generated_at"]
-    approved = {}
+    boundary_parent = "1331128476267e3c646c3cc55bf6566312e38c16"
+    boundary = "ce126b4002d754dc40e8686dfa0ef2a91ce3000e"
+    boundary_tree = "b317c9ffa3b7b62d65ce3f4a36aa8603b47a42a8"
+    assert [boundary, boundary_tree, boundary_parent] in rows
+    assert git("rev-parse", boundary_parent+"^").decode().strip() == revision
+    assert set(git("diff", "--name-only", "-z", "--no-renames", boundary_parent, boundary).decode().split("\0")) == names
     for path in (runtime, test):
         raw, pin = regular(revision, path)
+        assert raw == regular(boundary_parent, path)[0], path
+        before["files"][path] = manifest_entry(pin)
+    assert before == functional
+    before = checked_manifest(regular(boundary_parent, manifest)[0])
+    functional = checked_manifest(regular(boundary, manifest)[0])
+    approved = {}
+    for path in (runtime, test):
+        raw, pin = regular(boundary, path)
         assert raw == regular("HEAD", path)[0] == current_file(path), path
         entry = manifest_entry(pin)
         assert live["files"][path] == entry, path
