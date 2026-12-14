@@ -280,7 +280,12 @@ def publish_check_successor_evidence():
         for part in (target,*target.parents):
             assert not part.is_symlink(),path
             if part==ROOT: break
-        assert read_live(target)==rows[path]==pinned('HEAD',path,pin),path
+        live=read_live(target)
+        if path==name and live!=rows[path]:
+            from execution.static_refresh_history_successor_20261214 import checkout_history_evidence
+            rows[path],pin=checkout_history_evidence(git,pinned,rows[path],pin,live)
+            current_pins[path]=pin
+        assert live==rows[path]==pinned('HEAD',path,pin),path
         assert manifest[path]=={'bytes':pin['bytes'],'sha256':pin['sha256']},path
     return rows,current_pins
 
