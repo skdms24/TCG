@@ -100,10 +100,22 @@ def scope_successor_evidence(root, reader, pinning, name, previous_pin, previous
             assert pinning(base,path,pin)==combined[path],path
             pin={'blob': 'a9fccf6ac9e3110394ed24e82500050e36b47f1e', 'bytes': 80798, 'sha256': 'fdd64551b879f12eaea0527dcbad8760b820a3d7a3039c9744905c556309ed02'}
             approved=pinning(candidate,path,pin)
-            assert live==approved==pinning('HEAD',path,pin),path
             combined[path],live_pins[path]=approved,pin
-        else:
-            assert live==combined[path]==pinning('HEAD',path,pin),path
+        if path in ('auto_update_all.py','static_data_publish_gate.py'):
+            base='26f40f73801569bd5a33146897e97b2642658197'
+            candidate='274b4b230303f8e208675c97e5e246069093392a'
+            assert reader('rev-list','--parents','-n','1',candidate).decode().split()==[candidate,base]
+            reader('merge-base','--is-ancestor',candidate,'HEAD')
+            assert pinning(base,path,pin)==combined[path],path
+            budget_pins={'auto_update_all.py': {'blob': '6d858815c9f99a833f4ff1de200adfd37d0ce20c', 'bytes': 80870, 'sha256': '5becbe06fa80172ef01a8382042e04aa090ac3321645ddaf881de95e64d3fb7a'}, 'static_data_publish_gate.py': {'blob': '8b7abc9c146637e8fbe4c693949f21511a26b889', 'bytes': 16925, 'sha256': 'f8be0a01c044c5c91ca18c7c3d9e11fe89939776f990cbef3bef892b4b85018d'}, 'supplementary_discovery.py': {'blob': '159f6db9e5390cfe208087e238f85bf7123c78b8', 'bytes': 11521, 'sha256': '8267c80b4510a1b67c15f7c7272fc3ad8f43bdd6b5a7fe171ce3c2ac05f817de'}}
+            for changed,new_pin in budget_pins.items():
+                data=pinning(candidate,changed,new_pin)
+                assert data==pinning('HEAD',changed,new_pin)==read_live(root/changed),changed
+                assert not (root/changed).is_symlink(),changed
+                assert current_manifest[changed]=={'bytes':new_pin['bytes'],'sha256':new_pin['sha256']},changed
+            pin=budget_pins[path]
+            combined[path],live_pins[path]=pinning(candidate,path,pin),pin
+        assert live==combined[path]==pinning('HEAD',path,pin),path
         assert current_manifest[path]=={'bytes':pin['bytes'],'sha256':pin['sha256']},path
     return combined[name],live_pins[name]
 
