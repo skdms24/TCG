@@ -162,6 +162,12 @@ def _immutable_command(args, cwd, runner, *, allow_head):
         return tuple([command[0], "--no-replace-objects", *command[1:]] if no_replace else command)
     if len(command) == 5 and command[1:3] == ['merge-base', '--is-ancestor']:
         positions = [3, 4]
+    elif (allow_head and command[1:-1] in (['rev-list', '--parents', '-n1'],
+                                           ['rev-list', '--parents', '-n', '1'])
+          and SHA.fullmatch(command[-1])):
+        # Only the exact single-commit parent row. Keep refs, ranges and
+        # traversal live. Preserve --no-replace-objects as a distinct key.
+        return framed()
     elif len(command) == 3 and command[1] == 'show' and BLOB.fullmatch(command[2]):
         return framed()
     elif (3 <= len(command) <= 130 and command[1] == 'rev-parse'
