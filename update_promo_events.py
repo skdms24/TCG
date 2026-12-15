@@ -689,8 +689,17 @@ def detail_date_range(text: str) -> tuple[str, str] | None:
     cleaned = plain(text)
     if _LOCAL_RANGE_START.search(cleaned):
         return None
+    # Generic "Date" labels still occur on official event details, but
+    # article metadata is not event evidence. Remove the label only, leaving
+    # any following explicit event label available to the parser.
+    cleaned = re.sub(
+        r"\b(?:Publication|Published|Posting|Posted|Post|(?:Last\s+)?Updated|"
+        r"Announcement|Article)\s+Date\b",
+        " ", cleaned, flags=re.I,
+    )
+    english_label = r"\b(?:(?:Event|Distribution)\s+Period|Event\s+Dates?|Period|Date)\b(?:\s*:\s*|\s+)"
     cross_month = re.search(
-        r"(?:Event\s+Dates?|(?:Event|Distribution)\s+Period|Period|Date)\s*:?\s*"
+        english_label +
         r"(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+)?"
         r"([A-Za-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?"
         r"\s*(?:to|[-–~])\s*(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+)?"
@@ -706,7 +715,7 @@ def detail_date_range(text: str) -> tuple[str, str] | None:
                 return start.isoformat(), end.isoformat()
         except ValueError:
             pass
-    m = re.search(r"(?:Period|Date)\s+([A-Za-z]+)\s+(\d{1,2})\s*[-–~]\s*(\d{1,2}),?\s+(20\d{2})", cleaned, re.I)
+    m = re.search(english_label + r"([A-Za-z]+)\s+(\d{1,2})\s*[-–~]\s*(\d{1,2}),?\s+(20\d{2})", cleaned, re.I)
     if m:
         month, start_day, end_day, year = m.groups()
         try:
@@ -715,7 +724,7 @@ def detail_date_range(text: str) -> tuple[str, str] | None:
             return start.isoformat(), end.isoformat()
         except ValueError:
             pass
-    m = re.search(r"(?:Period|Date)\s+([A-Za-z]+)\s+(\d{1,2}),?\s+(20\d{2})", cleaned, re.I)
+    m = re.search(english_label + r"([A-Za-z]+)\s+(\d{1,2}),?\s+(20\d{2})", cleaned, re.I)
     if m:
         month, day, year = m.groups()
         try:
