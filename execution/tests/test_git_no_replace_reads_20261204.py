@@ -38,6 +38,35 @@ class NoReplaceReadTests(unittest.TestCase):
     def read(self, *args):
         return reads.read(self.root, FLAG, *args)
 
+    def test_exact_parent_rows_reuse_only_fixed_commit_ids(self):
+        for prefix in ([], [FLAG]):
+            for limit in (['-n1'], ['-n', '1']):
+                args = [*prefix, 'rev-list', '--parents', *limit, self.b]
+                for _ in range(2):
+                    self.assertEqual(self.git(*args), reads.read(self.root, *args))
+        self.assertEqual(4, cache._cached_object_read.cache_info().hits)
+        for args in (['-n1', 'HEAD'], ['-n1', self.b[:10]], ['-n2', self.b],
+                     ['-n1', self.b, '--'], ['-n1', self.a + '..' + self.b]):
+            self.assertIsNone(cache._immutable_command(
+                ['git', 'rev-list', '--parents', *args], self.root, subprocess.run, allow_head=True))
+
+    def test_parent_rows_respect_live_replacements_and_flags(self):
+        args = ('rev-list', '--parents', '-n1', self.b)
+        for prefix in ([], [FLAG]):
+            self.assertEqual(self.git(*prefix, *args), reads.read(self.root, *prefix, *args))
+        self.git('replace', self.b, self.a)
+        self.assertNotEqual(self.git(*args), self.git(FLAG, *args))
+        for prefix in ([], [FLAG]):
+            self.assertEqual(self.git(*prefix, *args), reads.read(self.root, *prefix, *args))
+        self.assertEqual(0, cache._cached_object_read.cache_info().hits)
+
+    def test_parent_row_does_not_survive_object_removal(self):
+        args = ('rev-list', '--parents', '-n1', self.b)
+        self.assertEqual(self.git(*args), self.read(*args))
+        (self.root / '.git' / 'objects' / self.b[:2] / self.b[2:]).unlink()
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.read(*args)
+
     def test_fixed_blob_and_tree_have_real_hits_and_preserve_flag(self):
         command = ['git', FLAG, 'show', self.a + ':a.txt']
         self.assertEqual(tuple(command), cache._immutable_command(command, self.root,

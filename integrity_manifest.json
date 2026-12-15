@@ -3368,8 +3368,8 @@
       "bytes": 8810
     },
     "execution/git_validation_cache.py": {
-      "sha256": "368d38c979e80d14a7d1b5c757f248b34ce4f260af3f3170c4e1840bd42eda0e",
-      "bytes": 32703
+      "sha256": "fab5dcc322132f5c36962f3ceb149f982f60d317ab4449096aba0ff7f69e29d8",
+      "bytes": 33076
     },
     "execution/grading_input_cost_successor_20261122.py": {
       "sha256": "9e4fb5f0a25d74bda25b8e2898fb25ac3b63f3ba64a94f98754e508043013b76",
@@ -3908,8 +3908,8 @@
       "bytes": 2107
     },
     "execution/tests/test_git_no_replace_reads_20261204.py": {
-      "sha256": "22ba945e93862c1c10559648964c28e416165011e7fd630b57afa969d798101d",
-      "bytes": 6136
+      "sha256": "04cb92d586b9ff931f35498edb5ce6ac250d192f5f8f843f82ef9801259d5cbd",
+      "bytes": 7785
     },
     "execution/tests/test_grading_input_cost_successor_20261122.py": {
       "sha256": "d38afe876c93f31dcc01c99eb2e606b990566fa29045af229566bf0bd13287f5",
