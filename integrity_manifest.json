@@ -2952,8 +2952,8 @@
       "bytes": 143470
     },
     "auto_update_all.py": {
-      "sha256": "fdd64551b879f12eaea0527dcbad8760b820a3d7a3039c9744905c556309ed02",
-      "bytes": 80798
+      "sha256": "5becbe06fa80172ef01a8382042e04aa090ac3321645ddaf881de95e64d3fb7a",
+      "bytes": 80870
     },
     "auto_validation_flow.js": {
       "sha256": "d5638748bf7c44e0f1ce899d2b52efffee4361ddd3950910591e47c43fa92e5e",
@@ -3448,8 +3448,8 @@
       "bytes": 18141
     },
     "execution/registry_cycle_successor_20261128.py": {
-      "sha256": "0001090290c0e4461dcb5a874f0d76dff98378664ae87557ddf0752a73478c6e",
-      "bytes": 38435
+      "bytes": 39825,
+      "sha256": "4abc2cb96dcc2b8ab6f5ab44815612552e40945e2f1a8b7df832fb588909e84c"
     },
     "execution/retention_future_marker_successor_20261125.py": {
       "sha256": "5abebfa2254e2e4589cbc080338c2e226b13739442627b929a8fd1c93fddda5b",
@@ -4212,8 +4212,8 @@
       "bytes": 7108
     },
     "execution/tests/test_static_refresh_history_successor_20261214.py": {
-      "sha256": "01d96e6f216ef8f60c033b66e2c2a6f5920df636a80e7b6a8308619c1be7dae9",
-      "bytes": 4870
+      "bytes": 6821,
+      "sha256": "700847087e8ca0bfbbaf4d04964e60b2329a5d701a87f5785ef63206c6ea2c47"
     },
     "execution/tests/test_successor_git_reads_20261122.py": {
       "sha256": "823e2ad4d7b0c50f70b17db1aaffab60923c97067fa29a48fb63cb5061c2f071",
@@ -5456,8 +5456,8 @@
       "bytes": 1578
     },
     "static_data_publish_gate.py": {
-      "sha256": "966fa7b9f6dd078eb3ff7a1b65e8ca06e03c93f9f32b84882dbe852b209ab55f",
-      "bytes": 16411
+      "sha256": "f8be0a01c044c5c91ca18c7c3d9e11fe89939776f990cbef3bef892b4b85018d",
+      "bytes": 16925
     },
     "static_integrity_manifest.py": {
       "sha256": "49a1133449f31e63630ae9fb9413b39faae9a58ce4f3c7954f743df35357c8d6",
@@ -5472,8 +5472,8 @@
       "bytes": 7867
     },
     "supplementary_discovery.py": {
-      "sha256": "0b74fa083171123ba61fb8da124f0e093d8cde7c1fc1168716d1cc90781472b6",
-      "bytes": 11226
+      "sha256": "8267c80b4510a1b67c15f7c7272fc3ad8f43bdd6b5a7fe171ce3c2ac05f817de",
+      "bytes": 11521
     },
     "sw.js": {
       "sha256": "25d3b3dbd0df2ae2e0e465d1486da66bc8ed252198f7d5a8305ae0f031f3e5ef",
@@ -8046,6 +8046,10 @@
     "학습자료_백업.bat": {
       "sha256": "ede8c9bf5a23df86776c5d9b518c8031f9695bd69085259a18c7e5ed994a34e1",
       "bytes": 396
+    },
+    "execution/tests/test_drive_supplementary_budget.py": {
+      "sha256": "18b905d6c95c1e6b5c4c0a637a3c6282b95e6e6bff06086ee204dd6fca16f2b7",
+      "bytes": 1598
     }
   },
   "mutable_json": {},

@@ -1,9 +1,54 @@
+import ast
+import inspect
+import json
+import re
+import textwrap
+
+import auto_update_all
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from execution import registry_cycle_successor_20261128 as registry
 from execution import static_refresh_history_successor_20261214 as history
+
+
+def recovery_policy(integration, stale_codes):
+    error = integration.get('error', '')
+    timed_out = (
+        integration.get('ok') is False
+        and isinstance(error, str)
+        and re.fullmatch(r'TIMEOUT: __integration__ [0-9]+초 초과(?: / TIMEOUT: __integration__ [0-9]+초 초과)?', error) is not None
+        and auto_update_all._timeout_only_errors([error])
+    )
+    cached_timeout = (
+        integration.get('ok') is True
+        and integration.get('deferred_timeout_pending') is True
+        and integration.get('timeout_only_cache_fallback') is True
+        and not error
+    )
+    stale_clean = (
+        integration.get('ok') is True
+        and integration.get('degraded') is False
+        and not error
+        and 'STALE_SUPPLEMENTARY_SNAPSHOT' in stale_codes
+    )
+    needs_recovery = timed_out or cached_timeout or stale_clean
+    return needs_recovery
+
+
+def verify(result):
+    if (not isinstance(result, dict) or result.get('ok') is not True
+            or type(result.get('degraded')) is not bool
+            or result.get('degraded') is True
+            or type(result.get('failure_count')) is not int
+            or result['failure_count'] != 0):
+        print(json.dumps({
+            'ok': result.get('ok') if isinstance(result, dict) else None,
+            'degraded': result.get('degraded') if isinstance(result, dict) else None,
+            'failure_count': result.get('failure_count') if isinstance(result, dict) else None,
+        }, ensure_ascii=False, indent=2))
+        raise SystemExit('supplementary integration recovery did not finish cleanly')
 
 
 class StaticRefreshHistoryTests(unittest.TestCase):
@@ -40,15 +85,25 @@ class StaticRefreshHistoryTests(unittest.TestCase):
             history.checkout_history_evidence(git, registry.pinned, previous, previous_pin,
                                                previous.replace(history.OLD, history.NEW))
 
-    def recovery_needed(self, integration, stale=False):
-        import auto_update_all
-        import textwrap
+    def test_workflow_matches_tested_policy_without_running_yaml(self):
         workflow = (registry.ROOT / history.WORKFLOW).read_text()
-        code = workflow.split("for row in freshness if isinstance(row, dict)}\n", 1)[1].split("          if not needs_recovery:", 1)[0]
-        scope = dict(integration=integration, auto_update_all=auto_update_all,
-                     stale_codes={"STALE_SUPPLEMENTARY_SNAPSHOT"} if stale else set())
-        exec(textwrap.dedent(code), scope)
-        return scope["needs_recovery"]
+        def statements(start, end):
+            self.assertEqual(workflow.count(start), 1)
+            block, sep, _ = workflow.split(start, 1)[1].partition(end)
+            self.assertTrue(sep)
+            return ast.parse(textwrap.dedent(block)).body
+
+        policy = statements("for row in freshness if isinstance(row, dict)}\n",
+                            "          if not needs_recovery:")
+        gate = statements("result = auto_pipeline_runner.run_pipeline()\n",
+                          "          post_freshness =")
+        expected = ast.parse('import re').body + ast.parse(inspect.getsource(recovery_policy)).body[0].body[:-1]
+        self.assertEqual(list(map(ast.dump, policy)), list(map(ast.dump, expected)))
+        self.assertEqual(list(map(ast.dump, gate)),
+                         list(map(ast.dump, ast.parse(inspect.getsource(verify)).body[0].body)))
+
+    def recovery_needed(self, integration, stale=False):
+        return recovery_policy(integration, {'STALE_SUPPLEMENTARY_SNAPSHOT'} if stale else set())
 
     def test_uncached_timeout_and_cached_recovery(self):
         timeout = "TIMEOUT: __integration__ 180초 초과"
@@ -66,14 +121,7 @@ class StaticRefreshHistoryTests(unittest.TestCase):
         self.assertFalse(self.recovery_needed({}, stale=True))
 
     def test_recovery_requires_explicit_clean_result_before_publication(self):
-        import json
-        import textwrap
-        workflow = (registry.ROOT / history.WORKFLOW).read_text()
-        check = workflow.split("result = auto_pipeline_runner.run_pipeline()\n", 1)[1]
-        check = textwrap.dedent(check.split("          post_freshness =", 1)[0])
         clean = dict(ok=True, degraded=False, failure_count=0)
-        def verify(result):
-            exec(check, dict(result=result, json=json, print=lambda *args, **kwargs: None))
         verify(clean)
         for field, values in [('degraded', [None, 0, 'false', True]),
                               ('failure_count', [None, False, 1, -1, '0']),
@@ -85,4 +133,5 @@ class StaticRefreshHistoryTests(unittest.TestCase):
                 else:
                     result[field] = value
                 with self.subTest(field=field, value=value), self.assertRaises(SystemExit):
-                    verify(result)
+                    with patch("builtins.print"):
+                        verify(result)
