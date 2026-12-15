@@ -289,3 +289,34 @@ class DiagnosticTests(unittest.TestCase):
                 self.assertEqual(row['image_learning'], 'CHECKED')
                 self.assertNotIn('image_training_attempted', row)
                 self.assertNotIn('image_learning_cached', row)
+
+
+class DiagnosticIssueSchemaTests(unittest.TestCase):
+    def test_publish_partial_snapshot_without_leaking_invalid_issue_details(self):
+        for issues in (None, {"raw": "PRIVATE"}, ["PRIVATE"] * 101):
+            with self.subTest(type=type(issues).__name__), tempfile.TemporaryDirectory() as root:
+                directory = Path(root)
+                source = {"last_result": {"scanned": 9, "saved": 8, "errors": 1,
+                                         "skipped": False, "issues": issues, "deferred": True}}
+                with patch.object(d, "read_snapshot", return_value=source), \
+                     patch.object(d, "delivery_enabled", return_value=False):
+                    self.assertEqual("LOCAL_ONLY", d.record(directory, directory, {"status": "HOLD"}))
+                raw = (directory / d.NAME).read_text()
+                self.assertNotIn("PRIVATE", raw)
+                snap = json.loads(raw)["snapshot"]
+                self.assertEqual("LAST_RESULT", snap["collection"])
+                self.assertEqual({"scanned": 9, "saved": 8, "errors": 1}, snap["counts"])
+                self.assertEqual(["SCHEMA"], snap["codes"])
+                self.assertIs(True, snap["deferred"])
+
+    def test_good_issue_shape_and_disabled_state_remain_intact(self):
+        source = {"auto_enabled": False, "last_result": {
+            "saved": 2, "issues": ["보관함 목록 용량", "출처 요청 예산 도달"]}}
+        with tempfile.TemporaryDirectory() as root, \
+             patch.object(d, "read_snapshot", return_value=source):
+            snap = d.snapshot(Path(root), {"status": "HOLD"}, 1797345770)
+        self.assertEqual("DISABLED", snap["collection"])
+        self.assertEqual({"saved": 2}, snap["counts"])
+        self.assertIn("INDEX_FULL", snap["codes"])
+        self.assertIn("BUDGET", snap["codes"])
+        self.assertNotIn("SCHEMA", snap["codes"])

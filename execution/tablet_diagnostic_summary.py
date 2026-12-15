@@ -7,7 +7,7 @@ import subprocess
 import time
 
 from safe_runtime import atomic_write_json, safe_read_text, exclusive_file_lock
-from execution.tablet_collection_report_v899 import ROUTES, read_snapshot, issue_hints, REASONS
+from execution.tablet_collection_report_v899 import ROUTES, read_snapshot, issue_hints, REASONS, SnapshotError
 from execution.tablet_autonomy_hold_readback_20261205 import read_log, RECOVERY_ACTIONS
 
 NAME = 'TCG_TABLET_DIAGNOSTICS_V1.json'
@@ -80,9 +80,17 @@ def snapshot(directory, result, now):
             counts = {k:last[k] for k in ('scanned','saved','errors','skipped','metadata_enriched')
                       if type(last.get(k)) is int and 0 <= last[k] <= 10**7}
             issues = last.get('issues', [])
-            summary = issue_hints(issues)
-            hints = summary['hint_counts']
-            data['detail_hints'] = summary['detail_hint_counts']
+            try:
+                summary = issue_hints(issues)
+            except SnapshotError:
+                # Counters, timestamps and per-source totals are independent
+                # of the malformed issue list. Do not scan it for hints.
+                issues = []
+                hints = {'SCHEMA': 1}
+            else:
+                hints = summary['hint_counts']
+                data['detail_hints'] = summary['detail_hint_counts']
+                issues = [msg for msg in issues if isinstance(msg, str) and len(msg) <= 4000]
             # A report can repeat the same collection for several hours.
             stamp = _run_time(last.get('run_at'), now)
             if stamp is not None:
