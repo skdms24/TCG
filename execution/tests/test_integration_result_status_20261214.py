@@ -1,5 +1,5 @@
-"""Exercise the actual nested report producers with isolated synthetic output."""
-import ast
+"""Exercise the actual report producers with isolated synthetic output."""
+from unittest.mock import patch
 import json
 from pathlib import Path
 import tempfile
@@ -7,16 +7,6 @@ from types import SimpleNamespace
 import unittest
 
 import auto_update_all as updater
-
-
-def producer(name, **overrides):
-    source = Path(updater.__file__).read_text()
-    node, = (x for x in ast.walk(ast.parse(source))
-             if isinstance(x, ast.FunctionDef) and x.name == name)
-    scope = vars(updater).copy()
-    scope.update(overrides)
-    exec(compile(ast.Module(body=[node], type_ignores=[]), updater.__file__, 'exec'), scope)
-    return scope[name]
 
 
 class IntegrationResultStatusTests(unittest.TestCase):
@@ -27,7 +17,8 @@ class IntegrationResultStatusTests(unittest.TestCase):
             def run(*args, **kwargs):
                 report.write_text(json.dumps(payload), encoding='utf-8')
                 return SimpleNamespace(returncode=0)
-            return producer('integration_runner', ROOT=root, _run_managed_process=run)(60)
+            with patch.object(updater, 'ROOT', root), patch.object(updater, '_run_managed_process', run):
+                return updater.integration_runner(60)
 
     def test_malformed_status_is_never_promoted_to_clean_success(self):
         for payload in ({}, {'ok': True}, {'ok': 'false', 'degraded': False},
@@ -98,14 +89,14 @@ class IntegrationResultStatusTests(unittest.TestCase):
         clean = dict(base, ok=True, failure_count=0, errors=[])
         self.assertEqual(self.run_output(clean)['error'], '')
 
+    def test_failure_messages_are_redacted_before_publication(self):
+        payload = dict(ok=False, degraded=True, failure_count=1, queries=[], errors=['provider detail', ' '])
+        with patch.object(updater.auto_repair_engine, 'redact_sensitive', return_value='masked') as mask:
+            self.assertEqual(self.run_output(payload)['error'], 'masked')
+            mask.assert_called_once_with('provider detail', 600)
+
     def test_social_error_alone_has_safe_reason(self):
-        source = Path(updater.__file__).with_name('auto_pipeline_runner.py').read_text()
-        tree = ast.parse(source)
-        node, = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)
-                 and n.name == '_social_failure_messages']
-        scope = {}
-        exec(compile(ast.Module(body=[node], type_ignores=[]), 'social', 'exec'), scope)
-        messages = scope['_social_failure_messages']
+        from auto_pipeline_runner import _social_failure_messages as messages
         self.assertEqual(messages(True, []), ['SOCIAL_COLLECTION_FAILED'])
         self.assertEqual(messages(False, ['warning']), [])
         self.assertEqual(messages(True, ['timeout'] * 25), ['timeout'] * 20)

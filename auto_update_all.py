@@ -878,6 +878,69 @@ def _review_registry_before_collectors() -> dict:
     return report
 
 
+def integration_runner(timeout_s):
+    integration_out=ROOT/'.integration_result.tmp.json'
+    integration_out.unlink(missing_ok=True)
+    code=("import auto_pipeline_runner; from safe_runtime import atomic_write_json; "
+          "r=auto_pipeline_runner.run_pipeline(); "
+          f"atomic_write_json({str(integration_out)!r},r,suffix='.integration.tmp')")
+    aux_env=os.environ.copy()
+    aux_env['TCG_AUX_ATTEMPT_SECONDS']=str(timeout_s)
+    aux_env['TCG_HTTP_TIMEOUT']=str(max(5,min(60,int(timeout_s*0.45))))
+    proc=_run_managed_process([sys.executable,'-c',code],cwd=str(ROOT),timeout=timeout_s,env=aux_env)
+    if proc.returncode!=0 or not integration_out.exists():
+        detail=auto_repair_engine.redact_sensitive(
+            (proc.stderr or proc.stdout or '통합 후보수집 실패').strip()[-2400:],1200
+        )
+        raise RuntimeError(detail)
+    extra=json.loads(safe_read_text(integration_out)); integration_out.unlink(missing_ok=True)
+    if (not isinstance(extra, dict) or type(extra.get('ok')) is not bool
+            or type(extra.get('degraded')) is not bool):
+        raise ValueError('integration result status schema')
+    ok=extra['ok']
+    degraded=extra['degraded']
+    queries = extra.get('queries')
+    messages = extra.get('errors')
+    failures = extra.get('failure_count')
+    if (type(failures) is not int or failures < 0 or ok != (failures == 0)
+            or not isinstance(messages, list) or not all(isinstance(m, str) for m in messages)
+            or not isinstance(queries, list)):
+        raise ValueError('integration result summary schema')
+    total = 0
+    for query in queries:
+        results = query.get('results') if isinstance(query, dict) else None
+        if not isinstance(results, list) or not all(isinstance(item, dict) for item in results):
+            raise ValueError('integration result queries schema')
+        total += len(results)
+
+    def count(section, key='candidate_count'):
+        block = extra.get(section, {})
+        value = block.get(key, 0) if isinstance(block, dict) else None
+        if type(value) is not int or value < 0:
+            raise ValueError('integration result count schema')
+        return value
+
+    platform_info = extra.get('platform', {})
+    notice = extra.get('notice')
+    if not isinstance(platform_info, dict) or (notice is not None and not isinstance(notice, str)):
+        raise ValueError('integration result metadata schema')
+
+    social = count('social')
+    official = count('social', 'official_social_candidate_count')
+    if official > social:
+        raise ValueError('official social count exceeds social count')
+    errors=[auto_repair_engine.redact_sensitive(x,600) for x in (extra.get('errors') or []) if str(x).strip()]
+    if failures and not errors:
+        errors.append("INTEGRATION_FAILURE_NO_DETAIL")
+    return {"ok":ok,"degraded":degraded,
+            "candidate_count":total + count('supplementary') + social,
+            "social_candidate_count":social,
+            "official_social_candidate_count":official,
+            "failure_count":failures,
+            "error":" / ".join(errors)[-1200:] if errors else "",
+            "platform":platform_info,"note":notice}
+
+
 def run_all(trigger: str = "manual", selected_files=None, progress_callback=None) -> dict:
     """병렬·학습형 안전 업데이트.
 
@@ -1207,68 +1270,6 @@ def run_all(trigger: str = "manual", selected_files=None, progress_callback=None
         return {'ok':False,'error':msg,'duration_seconds':round(elapsed,2),
                 'adaptive_timeout_seconds':learned_timeout,'retry_count':max(0,attempts-1),
                 'auto_action':'오류 격리 · 기존 정상자료 유지 · 다음 실행 제한시간 자동 확대'}
-
-    def integration_runner(timeout_s):
-        integration_out=ROOT/'.integration_result.tmp.json'
-        integration_out.unlink(missing_ok=True)
-        code=("import auto_pipeline_runner; from safe_runtime import atomic_write_json; "
-              "r=auto_pipeline_runner.run_pipeline(); "
-              f"atomic_write_json({str(integration_out)!r},r,suffix='.integration.tmp')")
-        aux_env=os.environ.copy()
-        aux_env['TCG_AUX_ATTEMPT_SECONDS']=str(timeout_s)
-        aux_env['TCG_HTTP_TIMEOUT']=str(max(5,min(60,int(timeout_s*0.45))))
-        proc=_run_managed_process([sys.executable,'-c',code],cwd=str(ROOT),timeout=timeout_s,env=aux_env)
-        if proc.returncode!=0 or not integration_out.exists():
-            detail=auto_repair_engine.redact_sensitive(
-                (proc.stderr or proc.stdout or '통합 후보수집 실패').strip()[-2400:],1200
-            )
-            raise RuntimeError(detail)
-        extra=json.loads(safe_read_text(integration_out)); integration_out.unlink(missing_ok=True)
-        if (not isinstance(extra, dict) or type(extra.get('ok')) is not bool
-                or type(extra.get('degraded')) is not bool):
-            raise ValueError('integration result status schema')
-        ok=extra['ok']
-        degraded=extra['degraded']
-        queries = extra.get('queries')
-        messages = extra.get('errors')
-        failures = extra.get('failure_count')
-        if (type(failures) is not int or failures < 0 or ok != (failures == 0)
-                or not isinstance(messages, list) or not all(isinstance(m, str) for m in messages)
-                or not isinstance(queries, list)):
-            raise ValueError('integration result summary schema')
-        total = 0
-        for query in queries:
-            results = query.get('results') if isinstance(query, dict) else None
-            if not isinstance(results, list) or not all(isinstance(item, dict) for item in results):
-                raise ValueError('integration result queries schema')
-            total += len(results)
-
-        def count(section, key='candidate_count'):
-            block = extra.get(section, {})
-            value = block.get(key, 0) if isinstance(block, dict) else None
-            if type(value) is not int or value < 0:
-                raise ValueError('integration result count schema')
-            return value
-
-        platform_info = extra.get('platform', {})
-        notice = extra.get('notice')
-        if not isinstance(platform_info, dict) or (notice is not None and not isinstance(notice, str)):
-            raise ValueError('integration result metadata schema')
-
-        social = count('social')
-        official = count('social', 'official_social_candidate_count')
-        if official > social:
-            raise ValueError('official social count exceeds social count')
-        errors = [auto_repair_engine.redact_sensitive(x, 600) for x in messages if x.strip()]
-        if failures and not errors:
-            errors.append("INTEGRATION_FAILURE_NO_DETAIL")
-        return {"ok":ok,"degraded":degraded,
-                "candidate_count":total + count('supplementary') + social,
-                "social_candidate_count":social,
-                "official_social_candidate_count":official,
-                "failure_count":failures,
-                "error":" / ".join(errors)[-1200:] if errors else "",
-                "platform":platform_info,"note":notice}
 
     def link_runner(timeout_s):
         # v71: 이전 report를 현재 실행 결과로 오인하지 않되, 새 감사 프로세스 자체가
