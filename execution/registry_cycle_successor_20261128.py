@@ -428,10 +428,26 @@ def _integration_status_successor(previous, budget=None):
     assert before == functional
     before = checked_manifest(regular(reason_parent, manifest)[0])
     functional = checked_manifest(regular(reason_revision, manifest)[0])
-    approved = {}
+    direct_parent = "513c036a9e69cb2fe3e53a8ec1f40850160bd14a"
+    direct_tree = "713bd5f126b409fda5e0aab9352b3102e093ffb8"
+    assert git("rev-parse", direct_parent+"^").decode().strip() == reason_revision
+    matches = [row[0] for row in rows if row[1:] == [direct_tree, direct_parent]]
+    assert len(matches) == 1, "exact direct runner regression revision missing"
+    direct_revision = matches[0]
+    changed = git("diff", "--name-only", "-z", "--no-renames", direct_parent, direct_revision)
+    assert set(changed.decode().split("\0")) == names
     for path in (runtime, test, producer):
         assert before["files"][path] == manifest_entry(regular(reason_parent, path)[1])
         raw, pin = regular(reason_revision, path)
+        assert raw == regular(direct_parent, path)[0], path
+        before["files"][path] = manifest_entry(pin)
+    assert before == functional
+    before = checked_manifest(regular(direct_parent, manifest)[0])
+    functional = checked_manifest(regular(direct_revision, manifest)[0])
+    approved = {}
+    for path in (runtime, test, producer):
+        assert before["files"][path] == manifest_entry(regular(direct_parent, path)[1])
+        raw, pin = regular(direct_revision, path)
         assert raw == regular("HEAD", path)[0] == current_file(path), path
         assert live["files"][path] == manifest_entry(pin), path
         before["files"][path] = manifest_entry(pin)
