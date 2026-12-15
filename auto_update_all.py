@@ -1260,6 +1260,8 @@ def run_all(trigger: str = "manual", selected_files=None, progress_callback=None
         if official > social:
             raise ValueError('official social count exceeds social count')
         errors = [auto_repair_engine.redact_sensitive(x, 600) for x in messages if x.strip()]
+        if failures and not errors:
+            errors.append("INTEGRATION_FAILURE_NO_DETAIL")
         return {"ok":ok,"degraded":degraded,
                 "candidate_count":total + count('supplementary') + social,
                 "social_candidate_count":social,

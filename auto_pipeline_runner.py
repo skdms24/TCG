@@ -384,6 +384,14 @@ def _health_rows(candidates: list[dict], official_sources: dict[str, dict[str, d
     return rows
 
 
+def _social_failure_messages(hard_failure, messages):
+    # A provider can signal failure only through its private error field.
+    # Keep raw provider details out of the public fallback.
+    if not hard_failure:
+        return []
+    return messages[:20] or ['SOCIAL_COLLECTION_FAILED']
+
+
 def run_pipeline():
     # auto_update_all.py launches this module in a fresh subprocess. Apply v142
     # here before constructing MultiChannelCollector so the subprocess cannot
@@ -488,7 +496,7 @@ def run_pipeline():
         [f"{x.get('keyword')}: {x.get('error', '수집 실패')}" for x in failures]
         + extra_errors
         + broad_errors[:20]
-        + (social_errors[:20] if social_hard_failure else [])
+        + _social_failure_messages(social_hard_failure, social_errors)
     )
 
     official_summary = _official_source_summary(keywords, candidates, official_sources, selected_totals)

@@ -84,3 +84,28 @@ class IntegrationResultStatusTests(unittest.TestCase):
                 result = self.run_output({**base, **metadata})
                 self.assertEqual(result['platform'], metadata.get('platform', {}))
                 self.assertEqual(result['note'], metadata.get('notice'))
+
+    def test_failure_without_details_remains_diagnosable(self):
+        base = dict(ok=False, degraded=False, queries=[], failure_count=1)
+        for messages in ([], [''], ['  ']):
+            with self.subTest(messages=messages):
+                row = self.run_output(dict(base, errors=messages))
+                self.assertFalse(row['ok'])
+                self.assertEqual(row['failure_count'], 1)
+                self.assertEqual(row['error'], 'INTEGRATION_FAILURE_NO_DETAIL')
+        self.assertEqual(self.run_output(dict(base, errors=['provider unavailable']))['error'],
+                         'provider unavailable')
+        clean = dict(base, ok=True, failure_count=0, errors=[])
+        self.assertEqual(self.run_output(clean)['error'], '')
+
+    def test_social_error_alone_has_safe_reason(self):
+        source = Path(updater.__file__).with_name('auto_pipeline_runner.py').read_text()
+        tree = ast.parse(source)
+        node, = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)
+                 and n.name == '_social_failure_messages']
+        scope = {}
+        exec(compile(ast.Module(body=[node], type_ignores=[]), 'social', 'exec'), scope)
+        messages = scope['_social_failure_messages']
+        self.assertEqual(messages(True, []), ['SOCIAL_COLLECTION_FAILED'])
+        self.assertEqual(messages(False, ['warning']), [])
+        self.assertEqual(messages(True, ['timeout'] * 25), ['timeout'] * 20)
