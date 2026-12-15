@@ -37,6 +37,29 @@ def _sample(at, codes, data, now):
     return sample
 
 
+def _image_progress(data, result):
+    # Query/job success does not describe the separate image learning adapter.
+    learning = result.get('learning')
+    image = learning.get('image_learning') if isinstance(learning, dict) else None
+    if not isinstance(image, dict):
+        return
+    status = image.get('status')
+    if status not in ('WAITING_FOR_REVIEWED_RAW_PHOTOS', 'WAITING_FOR_FIRST_SIX_HOUR_CYCLE',
+                      'HOLD', 'DEFERRED_RESOURCE_BUDGET', 'CHECKED', 'LAST_OBSERVED'):
+        return
+    data['image_learning'] = status
+    if result.get('learning_status_cached') is True:
+        data['image_learning_cached'] = True
+        return
+    if status != 'CHECKED':
+        return
+    cycle = image.get('last_cycle')
+    models = cycle.get('models') if isinstance(cycle, dict) else None
+    if isinstance(models, list) and models and all(
+            isinstance(m, dict) and type(m.get('training_attempted')) is bool for m in models):
+        data['image_training_attempted'] = any(m['training_attempted'] for m in models)
+
+
 def snapshot(directory, result, now):
     data = {'at': int(now), 'supervisor': 'HOLD', 'collection': 'UNAVAILABLE',
             'autonomy': 'UNKNOWN', 'learning_ok': None}
@@ -45,7 +68,9 @@ def snapshot(directory, result, now):
         sha = result.get('running', {}).get('running_build_sha')
         if isinstance(sha, str) and re.fullmatch('[a-f0-9]{40}', sha):
             data['runtime'] = sha
-        ok = result.get('learning', {}).get('ok')
+        _image_progress(data, result)
+        learning = result.get('learning')
+        ok = learning.get('ok') if isinstance(learning, dict) else None
         if type(ok) is bool:
             data['learning_ok'] = ok
     try:
@@ -184,7 +209,7 @@ def record(repo, directory, result):
                 return 'LOCAL_ONLY'
             payload = json.dumps(report, allow_nan=False, separators=(',',':')).encode()
             # Shed optional fields one at a time, retaining actual error counts last.
-            for key in ('budget_wait_sources','detail_hints','recovery','source_errors'):
+            for key in ('budget_wait_sources','detail_hints','recovery','image_training_attempted','image_learning_cached','image_learning','source_errors'):
                 if len(payload) <= 2048:
                     break
                 latest.pop(key, None)

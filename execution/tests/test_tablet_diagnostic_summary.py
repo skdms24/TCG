@@ -243,3 +243,38 @@ class DiagnosticTests(unittest.TestCase):
         payload=run.call_args.kwargs['input']
         self.assertLessEqual(len(payload),2048)
         self.assertEqual({'mtg|US':1},json.loads(payload)['snapshot']['source_errors'])
+
+    def test_image_state_is_independent_of_query_job_ok(self):
+        for status in ('HOLD', 'WAITING_FOR_REVIEWED_RAW_PHOTOS',
+                       'DEFERRED_RESOURCE_BUDGET', 'WAITING_FOR_FIRST_SIX_HOUR_CYCLE'):
+            info = dict(status='SUPERVISING', learning=dict(ok=True,
+                        image_learning=dict(status=status, reason='PRIVATE')))
+            row = d.snapshot(self.root, info, 1000)
+            self.assertIs(row['learning_ok'], True)
+            self.assertEqual(row['image_learning'], status)
+            self.assertNotIn('PRIVATE', json.dumps(row))
+
+    def test_only_report_explicit_image_attempts_from_checked_cycle(self):
+        for state, attempted, expected in [('CHECKED', True, True), ('CHECKED', False, False),
+                                           ('LAST_OBSERVED', True, None), ('CHECKED', 1, None)]:
+            image = dict(status=state, last_cycle={'models':[
+                {'training_attempted': attempted, 'identity': 'PRIVATE'}]})
+            row = d.snapshot(self.root, dict(status='SUPERVISING',
+                             learning=dict(ok=True, image_learning=image)), 1000)
+            self.assertEqual(row['image_learning'], state)
+            self.assertIs(row.get('image_training_attempted'), expected)
+            self.assertNotIn('PRIVATE', json.dumps(row))
+
+    def test_unknown_image_payload_never_echoed(self):
+        for image in (None, [], {'status': 'PRIVATE'}, {'status': ['HOLD']}):
+            row = d.snapshot(self.root, dict(status='SUPERVISING',
+                             learning=dict(ok=True, image_learning=image)), 1000)
+            self.assertNotIn('image_learning', row)
+
+    def test_cached_training_is_not_a_new_attempt(self):
+        image = dict(status='CHECKED', last_cycle={'models':[{'training_attempted':True}]})
+        info = dict(status='SUPERVISING', learning_status_cached=True,
+                    learning=dict(ok=True, image_learning=image))
+        row = d.snapshot(self.root, info, 1000)
+        self.assertTrue(row['image_learning_cached'])
+        self.assertNotIn('image_training_attempted', row)
