@@ -409,16 +409,32 @@ def _integration_status_successor(previous, budget=None):
     assert before == functional
     before = checked_manifest(regular(metadata_parent, manifest)[0])
     functional = checked_manifest(regular(metadata_revision, manifest)[0])
-    approved = {}
+    reason_parent = "ee1397a212e0025d848aac9d5136d0be920734a4"
+    reason_tree = "349094b01485315df9299eb250a130d72944309d"
+    assert git("rev-parse", reason_parent+"^1").decode().strip() == "bc9cef0d4265b29550c7d50cee679191c9ea0fbd"
+    assert git("rev-parse", reason_parent+"^2").decode().strip() == "9a9a269a6f4e97ee9b6ddf3125cbe1339325a5ce"
+    matches = [row[0] for row in rows if row[1:] == [reason_tree, reason_parent]]
+    assert len(matches) == 1, "exact collection failure reason revision missing"
+    reason_revision = matches[0]
+    producer = "auto_pipeline_runner.py"
+    changed = git("diff", "--name-only", "-z", "--no-renames", reason_parent, reason_revision)
+    assert set(changed.decode().split("\0")) == names | {producer}
     for path in (runtime, test):
         raw, pin = regular(metadata_revision, path)
         before["files"][path] = manifest_entry(pin)
         if path == runtime and budget:
             raw = _combine_attempt_budget(old, budget[runtime][0], raw)
-            actual, pin = regular("HEAD", path)
-            assert actual == raw, path
+        assert raw == regular(reason_parent, path)[0], path
+    assert before == functional
+    before = checked_manifest(regular(reason_parent, manifest)[0])
+    functional = checked_manifest(regular(reason_revision, manifest)[0])
+    approved = {}
+    for path in (runtime, test, producer):
+        assert before["files"][path] == manifest_entry(regular(reason_parent, path)[1])
+        raw, pin = regular(reason_revision, path)
         assert raw == regular("HEAD", path)[0] == current_file(path), path
         assert live["files"][path] == manifest_entry(pin), path
+        before["files"][path] = manifest_entry(pin)
         approved[path] = raw, pin
     assert before == functional
     return approved[runtime]
