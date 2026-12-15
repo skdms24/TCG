@@ -172,6 +172,7 @@ def validate_diagnostics(source):
         ('8b1dbb6c48c2a012b36d9b790f7433a853905f77', 'ed1c80c69050d2cbec6aa55961d3375977430f72', '2026-12-14T04:49:11+00:00'),
         ('31f65da1e6983b4e156aa13743bd63674b734613', '30ef766404149f0db983eb98bffc1bd1250d0db9', '2026-12-14T08:37:02+00:00'),
         ('9811f32ec0c12f637c3a31a51c59917acca0cba4', 'adc85e016760953f5a77962f59956c63eccfc749', '2026-12-14T08:37:03+00:00'),
+        ('ced04f7c57d2a5f11b74b73789995aafe8aa91e3', '5096b7679784dac1a068eccf4a64e7f821106e8f', '2026-12-14T08:37:03+00:00'),
     )
     rows = git('log','--ancestry-path','--format=%H %T %P',changes[0][0]+'..HEAD')
     commits = [r.split() for r in rows.decode().splitlines()]
