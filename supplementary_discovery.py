@@ -61,10 +61,18 @@ def secondary_url(url: str) -> str:
     return url
 
 
+def _request_timeout() -> int:
+    # Two sequential endpoints per topic. Reserve time for other providers.
+    budget = env_int("TCG_AUX_ATTEMPT_SECONDS", 0, 0, 480)
+    if not budget:
+        return TIMEOUT
+    return min(TIMEOUT, max(1, budget // (6 * max(1, len(NAMU_TOPICS)))))
+
+
 def fetch(url: str) -> str:
     secondary_url(url)
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 TCG-Grader-Supplementary/1.0"})
-    with safe_urlopen(req, timeout=TIMEOUT, allowed_hosts=ALLOWED_SECONDARY) as r:
+    with safe_urlopen(req, timeout=_request_timeout(), allowed_hosts=ALLOWED_SECONDARY) as r:
         final = r.geturl()
         secondary_url(final)
         return r.read(900_000).decode("utf-8", "replace")

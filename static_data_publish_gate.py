@@ -215,6 +215,19 @@ def first_invalid_public_row(filename: str, payload: Any, *, root: Path | None =
     return {}
 
 
+def _integration_failure(row):
+    # Keep upstream errors, URLs and environment details out of public logs.
+    reason = "INVALID_REPORT"
+    if isinstance(row, dict):
+        if row.get("deferred_timeout_pending") is True:
+            reason = "TIMEOUT_DEFERRED"
+        elif str(row.get("error", "")).startswith("TIMEOUT:"):
+            reason = "TIMEOUT"
+        else:
+            reason = "DEGRADED" if row.get("degraded") is True else "FAILED"
+    return {"severity": "critical", "code": "AUXILIARY_INTEGRATION_NOT_CLEAN", "reason": reason}
+
+
 def verify(root: Path = ROOT, *, now: dt.datetime | None = None,
            max_social_age_hours: float = 12.0,
            max_report_age_hours: float = 2.0) -> dict:
@@ -314,7 +327,7 @@ def verify(root: Path = ROOT, *, now: dt.datetime | None = None,
         integration = report.get("integration")
         if (not isinstance(integration, dict) or integration.get("ok") is not True
                 or integration.get("degraded") is True):
-            findings.append({"severity": "critical", "code": "AUXILIARY_INTEGRATION_NOT_CLEAN"})
+            findings.append(_integration_failure(integration))
 
     counts = {
         "critical": sum(x.get("severity") == "critical" for x in findings),
