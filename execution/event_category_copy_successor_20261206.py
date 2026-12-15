@@ -81,6 +81,43 @@ def snapshot():
     return result
 
 
+# Append-only official event date evidence. Retain and check the exact
+# historical category-copy tree before recognizing this one narrow successor.
+METADATA_BASE = "9a9a269a6f4e97ee9b6ddf3125cbe1339325a5ce"
+METADATA_COMMIT = "359867d57104bae6f4a8f1a5451162e41fb38c89"
+METADATA_TREE = "9508cca14784b8719d887445ffacbde39363a211"
+METADATA_SOURCE = "update_promo_events.py"
+METADATA_TEST = "execution/tests/test_event_detail_metadata_date.py"
+
+
+@head_validation_request(share_objects=True)
+@live_request
+def _validate_metadata_successor(previous, live_manifest):
+    git("merge-base", "--is-ancestor", METADATA_BASE, "HEAD")
+    git("merge-base", "--is-ancestor", METADATA_COMMIT, "HEAD")
+    assert git("rev-list", "--parents", "-n1", METADATA_COMMIT).decode().split() == [
+        METADATA_COMMIT, METADATA_BASE]
+    assert git("rev-parse", METADATA_COMMIT + "^{tree}").decode().strip() == METADATA_TREE
+    changed = git("diff", "--name-only", "-z", "--no-renames",
+                  METADATA_BASE, METADATA_COMMIT).decode().split("\0")
+    assert set(changed) == {METADATA_SOURCE, METADATA_TEST, MANIFEST, ""}
+    raw, old = regular(METADATA_BASE, METADATA_SOURCE)
+    assert raw == previous, "wrong event metadata preimage"
+    before = checked_manifest(regular(METADATA_BASE, MANIFEST)[0])
+    assert before["files"][METADATA_SOURCE] == manifest_entry(old)
+    assert METADATA_TEST not in before["files"]
+    assert not git("ls-tree", "-z", METADATA_BASE, "--", METADATA_TEST)
+    accepted = {}
+    for path in (METADATA_SOURCE, METADATA_TEST):
+        raw, pin = regular(METADATA_COMMIT, path)
+        assert current_file(path) == raw == regular("HEAD", path)[0], path
+        before["files"][path] = manifest_entry(pin)
+        assert live_manifest["files"][path] == before["files"][path], path
+        accepted[path] = raw, pin
+    assert before == checked_manifest(regular(METADATA_COMMIT, MANIFEST)[0])
+    return accepted[METADATA_SOURCE]
+
+
 @head_validation_request(share_objects=True)
 @live_request
 def validate_category_copy(root, name, previous):
@@ -90,7 +127,14 @@ def validate_category_copy(root, name, previous):
     raw = current_file(MANIFEST)
     assert raw == regular("HEAD", MANIFEST)[0], "uncommitted category copy manifest"
     manifest = checked_manifest(raw)
+    result = reviewed[name][1:]
     for changed, (_, new, pin) in reviewed.items():
-        assert current_file(changed) == regular("HEAD", changed)[0] == new, changed
-        assert manifest["files"][changed] == manifest_entry(pin), changed
-    return reviewed[name][1:]
+        live = current_file(changed)
+        if changed == METADATA_SOURCE and live != new:
+            successor = _validate_metadata_successor(new, manifest)
+            if name == METADATA_SOURCE:
+                result = successor
+        else:
+            assert live == regular("HEAD", changed)[0] == new, changed
+            assert manifest["files"][changed] == manifest_entry(pin), changed
+    return result
