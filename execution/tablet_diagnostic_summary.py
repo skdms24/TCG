@@ -51,7 +51,7 @@ def _image_progress(data, result):
     if result.get('learning_status_cached') is True:
         data['image_learning_cached'] = True
         return
-    if status != 'CHECKED':
+    if result.get('learning_status_cached') is not False or status != 'CHECKED':
         return
     cycle = image.get('last_cycle')
     models = cycle.get('models') if isinstance(cycle, dict) else None

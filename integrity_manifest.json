@@ -3528,8 +3528,8 @@
       "bytes": 7609
     },
     "execution/tablet_diagnostic_summary.py": {
-      "sha256": "b8ce2319097a53105d782b004d70418122718c1094e6583012eec6fe9d1bf8a0",
-      "bytes": 11998
+      "sha256": "7c62ec2ffdf2397d80fa486a9075243adfd142f1bff31c1a2ebfb086e52c9323",
+      "bytes": 12051
     },
     "execution/tablet_display_fast_v901.py": {
       "sha256": "26ad626000cfe7b941ecd87cfc44cddc668aa139d46ce2008623aca4dba1617b",
@@ -4256,8 +4256,8 @@
       "bytes": 4981
     },
     "execution/tests/test_tablet_diagnostic_summary.py": {
-      "sha256": "eaba33513673ed6693a7b08c6dd9937af433bf28d3f1b249f45c8328686d35c6",
-      "bytes": 15475
+      "sha256": "e06da99f4e600be37899e15c0b8b31fed0c26b3c62bd5dc8f61392c0b678c23d",
+      "bytes": 16217
     },
     "execution/tests/test_tablet_display_fast_v901.py": {
       "sha256": "245de2c7d9ffad979dd72f840e672ead75649c89ded0e919b9c41adcb7f12d71",

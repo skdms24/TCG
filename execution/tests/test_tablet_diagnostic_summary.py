@@ -259,7 +259,7 @@ class DiagnosticTests(unittest.TestCase):
                                            ('LAST_OBSERVED', True, None), ('CHECKED', 1, None)]:
             image = dict(status=state, last_cycle={'models':[
                 {'training_attempted': attempted, 'identity': 'PRIVATE'}]})
-            row = d.snapshot(self.root, dict(status='SUPERVISING',
+            row = d.snapshot(self.root, dict(status='SUPERVISING', learning_status_cached=False,
                              learning=dict(ok=True, image_learning=image)), 1000)
             self.assertEqual(row['image_learning'], state)
             self.assertIs(row.get('image_training_attempted'), expected)
@@ -278,3 +278,14 @@ class DiagnosticTests(unittest.TestCase):
         row = d.snapshot(self.root, info, 1000)
         self.assertTrue(row['image_learning_cached'])
         self.assertNotIn('image_training_attempted', row)
+
+    def test_unconfirmed_cache_state_never_implies_fresh_training(self):
+        image = dict(status='CHECKED', last_cycle={'models': [{'training_attempted': True}]})
+        info = dict(status='SUPERVISING', learning=dict(ok=True, image_learning=image))
+        for fields in [{}] + [dict(learning_status_cached=v)
+                              for v in ('true', 'false', 0, 1, None, [], {}, '')]:
+            with self.subTest(fields=fields):
+                row = d.snapshot(self.root, {**info, **fields}, 1000)
+                self.assertEqual(row['image_learning'], 'CHECKED')
+                self.assertNotIn('image_training_attempted', row)
+                self.assertNotIn('image_learning_cached', row)
