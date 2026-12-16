@@ -150,13 +150,13 @@ class El {
   addEventListener(type,fn){this.handlers[type]=fn}
   click(){if(!this.disabled)return this.handlers.click?.()}
 }
-const wrap=new El('wrap');let requests=0,offline=false,job={},hold=null,timeout=null;
+let previous={saved:999};const wrap=new El('wrap');let requests=0,offline=false,job={},hold=null,timeout=null;
 const document={hidden:false,getElementById:id=>id==='tcgImageLibraryV1'?wrap:null,
  createElement:tag=>new El(tag),createTextNode:()=>({}),dispatchEvent(){}};
 const ok=body=>({ok:true,json:async()=>({ok:true,...body})});
 const fail=async()=>{throw Error('offline')};
 const fetch=async(url,opt)=>{
-  if(url.endsWith('auto-status'))return offline?fail():ok({job,last_result:{saved:999},auto_enabled:false});
+  if(url.endsWith('auto-status'))return offline?fail():ok({job,last_result:previous,auto_enabled:false});
   assert.ok(url.endsWith('auto-start'));requests++;
   if(requests<=2)return fail();
   if(requests===4)return new Promise(resolve=>{hold=resolve});
@@ -177,6 +177,13 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  const start=nodes.find(n=>n.tag==='button'),stop=nodes.filter(n=>n.tag==='button')[1];
  const messages=()=>nodes.map(n=>n.textContent||'').join('\n');
  const watch=timers.find(t=>t.ms===5000);
+ previous={saved:6,skipped:6,errors:2,issues:['mtg|US: 출처 요청 예산 도달','onepiece|CN-T: 출처 요청 예산 도달','Scryfall: HTTP 403','SWUDB: HTTP 429']};
+ watch.fn();await tick();
+ assert.match(messages(),/2개 오류/);assert.match(messages(),/수집 대기: mtg/);
+ assert.match(messages(),/HTTP 403/);assert.match(messages(),/HTTP 429/);
+ assert.doesNotMatch(messages(),/출처 오류: mtg/);
+ job={running:true};watch.fn();await tick();assert.doesNotMatch(messages(),/HTTP 403|예산 도달/);
+ job={};previous={saved:999};watch.fn();await tick();
  offline=true;
  await start.click();assert.equal(start.disabled,false,'retry after first network failure');
  watch.fn();await tick();assert.match(messages(),/시작 실패/);
