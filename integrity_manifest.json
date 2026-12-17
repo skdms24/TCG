@@ -3424,8 +3424,8 @@
       "bytes": 11448
     },
     "execution/photo_collection_controls_successor_20261206.py": {
-      "sha256": "e8209f171def9ccdbff0718154cb0c2a49e37d44ba7f30c612541ee431d36873",
-      "bytes": 3600
+      "sha256": "330c1f927e91003bf9252fcc563c5c94a24699c8b101cd499028eb0e979060c3",
+      "bytes": 4685
     },
     "execution/photo_link_outcomes_successor_20261206.py": {
       "sha256": "8630a3b891db23ec8506a8f4b08d6c8bdb97afcb80bf631941f9fd033adaa1f2",
@@ -3827,10 +3827,6 @@
       "sha256": "f89958c9a206e04bf486421226c3bcfc6420b391e25490c9cab6d811ac9176d6",
       "bytes": 11025
     },
-    "execution/tests/test_drive_supplementary_budget.py": {
-      "sha256": "18b905d6c95c1e6b5c4c0a637a3c6282b95e6e6bff06086ee204dd6fca16f2b7",
-      "bytes": 1598
-    },
     "execution/tests/test_event_category_copy_20261206.py": {
       "sha256": "31e02a8dbcbd84b9d3cc6f3ea48c8bff746717e12993cdbd5d647cd6e0bd6f83",
       "bytes": 1680
@@ -4156,8 +4152,8 @@
       "bytes": 3978
     },
     "execution/tests/test_restored_private_images.py": {
-      "sha256": "6dbeb61e0a76927600dec0a53c6d2a58b4738cf93a08e987fe4dd272b6275b52",
-      "bytes": 15945
+      "sha256": "ff94bfe94697b1626184533560799bb8ebcc5171d71253d7d04e9e75decbd014",
+      "bytes": 16536
     },
     "execution/tests/test_retention_future_marker_20261125.py": {
       "sha256": "fc37c90ccd0eb244cea2b085b07c44d2407d2fff961852a93ce1946235decb0f",
@@ -5612,8 +5608,8 @@
       "bytes": 17900
     },
     "tablet_image_auto_v2.js": {
-      "sha256": "3f46099cda676eaf0a6897ba4d306b998794ecde0a3e6f10a1c4f220f17f60e4",
-      "bytes": 7154
+      "sha256": "ad6fe6317fa6da5da5b5afa26302c7dc8dfa573178dde0e31cde9f56e7961628",
+      "bytes": 7694
     },
     "tablet_image_auto_v2.py": {
       "sha256": "67dea630e5e41aa4ce8124f0d09df45a9ae4182b2a90797bdcd2e8f75d9334cf",
@@ -8042,6 +8038,10 @@
     "학습자료_백업.bat": {
       "sha256": "ede8c9bf5a23df86776c5d9b518c8031f9695bd69085259a18c7e5ed994a34e1",
       "bytes": 396
+    },
+    "execution/tests/test_drive_supplementary_budget.py": {
+      "sha256": "18b905d6c95c1e6b5c4c0a637a3c6282b95e6e6bff06086ee204dd6fca16f2b7",
+      "bytes": 1598
     }
   },
   "mutable_json": {},

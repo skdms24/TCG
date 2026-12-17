@@ -54,8 +54,15 @@
         seenProgress=progress;
         document.dispatchEvent(new Event("tcg-local-images-updated"));
       }
+      // The API mixes deferred requests and failures in a bounded list.
+      const issues=!running&&!failed&&Array.isArray(prev.issues)?prev.issues.filter(x=>typeof x==='string'):[];
+      const deferred=x=>/(?:예산 도달|출처 대기기간 · 재요청 보류)$/.test(x);
+      const waiting=issues.filter(deferred),other=issues.filter(x=>!deferred(x));
+      const details=(other.length?'\n수집 상세: '+other.slice(0,3).join(' · '):
+        !running&&!failed&&current.errors>0?'\n오류 세부 사유가 기록되지 않았습니다.':'')+
+        (waiting.length?'\n수집 대기: '+waiting.slice(0,2).join(' · '):'');
       stat.textContent=(running?'수집 진행 중':failed?'수집 실패 · 기존 사진 보존':'대기')+' · 최근 '+(current.saved||0)+'장 저장 / '+(current.skipped||0)+'장 건너뜀 / '+(current.errors||0)+'개 오류'+
-        (!failed&&prev.issues&&prev.issues.length?'\n출처 오류: '+prev.issues.slice(0,2).join(' · '):'') +
+        details +
         '\n로컬 저장 위치: Pictures/TCG_Card_Images';
       const budget=d.collection_policy;
       if(budget)stat.textContent+='\n최근 24시간 '+budget.saved_last_24h+'/'+budget.daily_limit+'장 · 회당 최대 '+budget.per_run_limit+'장 · 요청 간격 '+budget.request_spacing_seconds+'초 이상';
