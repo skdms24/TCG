@@ -84,7 +84,25 @@ def cursor_revision():
         assert expected["files"][name] == pin(before)
         expected["files"][name] = pin(regular(revision, name))
     assert expected == manifest(regular(revision, MANIFEST))
-    return revision
+
+    # The transport fix follows the verified cursor and the main alignment.
+    parent = "4a49858cdc73cc93668f990a302b71c2ebafd899"
+    transport_tree = "92f499531f33a8017491268cc248f278a7c4b4e3"
+    git("merge-base", "--is-ancestor", revision, parent)
+    rows = git("log", "--ancestry-path", "--format=%H %T %P", parent+"..HEAD")
+    matches = [r.split()[0] for r in rows.decode().splitlines() if r.split()[1:] == [transport_tree, parent]]
+    assert len(matches) == 1, "missing exact transport revision"
+    transport = matches[0]
+    delta = git("diff", "--no-renames", "--name-only", "-z", parent, transport)
+    assert set(delta.decode().rstrip(chr(0)).split(chr(0))) == CURSOR_FILES | {MANIFEST}
+    updated = manifest(regular(parent, MANIFEST))
+    for name in CURSOR_FILES:
+        before = regular(revision, name)
+        assert regular(parent, name) == before
+        assert updated["files"][name] == pin(before)
+        updated["files"][name] = pin(regular(transport, name))
+    assert updated == manifest(regular(transport, MANIFEST))
+    return transport
 
 
 @head_validation_request(share_objects=True)
