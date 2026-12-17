@@ -407,7 +407,25 @@ def _object_store_signature(cwd):
         return None
 
 
+_TEXT_ENV = os.environ
+_BYTE_ENV = getattr(os, 'environb', None)
+
+
+@lru_cache(maxsize=1)
+def _git_environment_names(names):
+    # Keep one exact key inventory, never a snapshot of credential values.
+    return tuple(sorted(os.fsdecode(k) for k in names
+                        if k in (b'PATH', b'LANG') or k.startswith((b'GIT_', b'LC_'))))
+
+
 def _environment_key():
+    # POSIX exposes the same environment through text and bytes. Enumerate
+    # names on every call, but only decode selected keys when membership changes.
+    if (_BYTE_ENV is not None and os.environ is _TEXT_ENV
+            and getattr(os, 'environb', None) is _BYTE_ENV):
+        keys = _git_environment_names(tuple(_BYTE_ENV))
+        return tuple((name, os.environ[name]) for name in keys)
+
     # These inherited settings can select another Git object store, replacement
     # policy, executable or output locale. Observe them without changing them.
     return tuple(sorted((name, os.environ[name]) for name in os.environ
