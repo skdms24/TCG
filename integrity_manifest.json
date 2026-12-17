@@ -3332,8 +3332,8 @@
       "bytes": 818
     },
     "execution/event_category_copy_successor_20261206.py": {
-      "sha256": "345ad34da145c4b78ebe56154d24a0e8ddc7bec29c07e63ff8dbca81ca275102",
-      "bytes": 6125
+      "sha256": "a7ab49eddfc50057218e186374e655cd2c50080587c5aea47a24ce49da29146a",
+      "bytes": 8676
     },
     "execution/event_filter_successor_20261122.py": {
       "sha256": "d54bb5a868222d4b2b307554a78ed99ba3a1942edf4849ab4b4f73448ddbe058",
@@ -3838,6 +3838,10 @@
     "execution/tests/test_event_detail_metadata_date.py": {
       "sha256": "d613f28f181884f847dc3e9c9cc5a2001c39e7b9db4ce919b1d8e71d966fb63f",
       "bytes": 2403
+    },
+    "execution/tests/test_event_discovery_exact_successor_20261217.py": {
+      "sha256": "cca41385f3d3eac7cbbbe27daad92aa587249da861a87e2dcad86298fd79a179",
+      "bytes": 1143
     },
     "execution/tests/test_event_filter_successor_20261122.py": {
       "sha256": "4d14e35c39a13add4eba8348b15c56fdb9d19dcf7db40c6cb9f15ef703aedc37",

@@ -90,6 +90,46 @@ METADATA_SOURCE = "update_promo_events.py"
 METADATA_TEST = "execution/tests/test_event_detail_metadata_date.py"
 
 
+# Keep the prior proof intact; only the exact reviewed child tree may extend it.
+DISCOVERY_BASE = "6229e0919d750f4a0f6b3fcedad1c7ca7115508b"
+DISCOVERY_TREE = "91d29a7b4eb0bdd085d0f12fb72bd260f0fa21ad"
+DISCOVERY_TESTS = {
+    "execution/tests/test_korean_event_month_evidence_20261217.py",
+    "execution/tests/test_promo_event_failure_attribution_20261217.py",
+    "execution/tests/test_promo_scope_before_budget_20261217.py",
+}
+
+
+def _validate_discovery_successor(previous, live_manifest):
+    git("merge-base", "--is-ancestor", METADATA_COMMIT, DISCOVERY_BASE)
+    git("merge-base", "--is-ancestor", DISCOVERY_BASE, "HEAD")
+    rows = [s.split() for s in git("log", "--ancestry-path", "--format=%H %T %P",
+                                  DISCOVERY_BASE + "..HEAD").decode().splitlines()]
+    children = [row[0] for row in rows if row[1:] == [DISCOVERY_TREE, DISCOVERY_BASE]]
+    assert len(children) == 1, "missing or ambiguous reviewed event discovery tree"
+    candidate = children[0]
+    git("merge-base", "--is-ancestor", candidate, "HEAD")
+    assert git("rev-list", "--parents", "-n1", candidate).decode().split() == [candidate, DISCOVERY_BASE]
+    assert git("rev-parse", candidate + "^{tree}").decode().strip() == DISCOVERY_TREE
+    changed = git("diff", "--name-only", "-z", "--no-renames",
+                  DISCOVERY_BASE, candidate).decode().split("\0")
+    assert set(changed) == DISCOVERY_TESTS | {METADATA_SOURCE, MANIFEST, ""}
+    before = checked_manifest(regular(DISCOVERY_BASE, MANIFEST)[0])
+    raw, original = regular(DISCOVERY_BASE, METADATA_SOURCE)
+    assert raw == previous and before["files"][METADATA_SOURCE] == manifest_entry(original)
+    accepted = {}
+    for path in sorted(DISCOVERY_TESTS | {METADATA_SOURCE}):
+        if path in DISCOVERY_TESTS:
+            assert path not in before["files"] and not git("ls-tree", "-z", DISCOVERY_BASE, "--", path)
+        raw, pin = regular(candidate, path)
+        assert raw == current_file(path) == regular("HEAD", path)[0], path
+        before["files"][path] = manifest_entry(pin)
+        assert live_manifest["files"][path] == before["files"][path], path
+        accepted[path] = raw, pin
+    assert before == checked_manifest(regular(candidate, MANIFEST)[0]), "unexpected event discovery manifest delta"
+    return accepted[METADATA_SOURCE]
+
+
 @head_validation_request(share_objects=True)
 @live_request
 def _validate_metadata_successor(previous, live_manifest):
@@ -110,12 +150,17 @@ def _validate_metadata_successor(previous, live_manifest):
     accepted = {}
     for path in (METADATA_SOURCE, METADATA_TEST):
         raw, pin = regular(METADATA_COMMIT, path)
-        assert current_file(path) == raw == regular("HEAD", path)[0], path
         before["files"][path] = manifest_entry(pin)
-        assert live_manifest["files"][path] == before["files"][path], path
+        live = current_file(path)
+        if path != METADATA_SOURCE or live == raw:
+            assert live == raw == regular("HEAD", path)[0], path
+            assert live_manifest["files"][path] == before["files"][path], path
         accepted[path] = raw, pin
     assert before == checked_manifest(regular(METADATA_COMMIT, MANIFEST)[0])
-    return accepted[METADATA_SOURCE]
+    metadata = accepted[METADATA_SOURCE]
+    if current_file(METADATA_SOURCE) != metadata[0]:
+        return _validate_discovery_successor(metadata[0], live_manifest)
+    return metadata
 
 
 @head_validation_request(share_objects=True)
