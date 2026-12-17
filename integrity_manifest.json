@@ -3332,8 +3332,8 @@
       "bytes": 818
     },
     "execution/event_category_copy_successor_20261206.py": {
-      "sha256": "84b7ecf176dc0f971dc28b478ed8ef5a5d1569054b87430b827bf74aa079169c",
-      "bytes": 3915
+      "sha256": "76511500d9413512cf115cf46dc4edb93a3c3baa905655db285d1045887dc408",
+      "bytes": 4969
     },
     "execution/event_filter_successor_20261122.py": {
       "sha256": "d54bb5a868222d4b2b307554a78ed99ba3a1942edf4849ab4b4f73448ddbe058",
@@ -3827,6 +3827,10 @@
       "sha256": "f89958c9a206e04bf486421226c3bcfc6420b391e25490c9cab6d811ac9176d6",
       "bytes": 11025
     },
+    "execution/tests/test_drive_supplementary_budget.py": {
+      "sha256": "18b905d6c95c1e6b5c4c0a637a3c6282b95e6e6bff06086ee204dd6fca16f2b7",
+      "bytes": 1598
+    },
     "execution/tests/test_event_category_copy_20261206.py": {
       "sha256": "31e02a8dbcbd84b9d3cc6f3ea48c8bff746717e12993cdbd5d647cd6e0bd6f83",
       "bytes": 1680
@@ -4022,6 +4026,10 @@
     "execution/tests/test_main_delivery_successor_v1005.py": {
       "sha256": "973d2f04ed598db8eca2b4b937d0cbf9eb1c9204c7898ce747a7bb19bec4cae2",
       "bytes": 4515
+    },
+    "execution/tests/test_manifest_reuse.py": {
+      "sha256": "ab4969ca06dc6948d20b258ba81663c4c0a4b8a244b4979f6835ba78a23ee8fd",
+      "bytes": 1715
     },
     "execution/tests/test_market_catalog_evidence_v547.py": {
       "sha256": "9e0b7a9dfd70f0c7394ea9690c255eabfcf2f2698147475bb292c02190e119da",
@@ -8038,10 +8046,6 @@
     "학습자료_백업.bat": {
       "sha256": "ede8c9bf5a23df86776c5d9b518c8031f9695bd69085259a18c7e5ed994a34e1",
       "bytes": 396
-    },
-    "execution/tests/test_drive_supplementary_budget.py": {
-      "sha256": "18b905d6c95c1e6b5c4c0a637a3c6282b95e6e6bff06086ee204dd6fca16f2b7",
-      "bytes": 1598
     }
   },
   "mutable_json": {},

@@ -1,4 +1,6 @@
 """Exact reviewed display-copy successor. Neither an event nor deployment receipt."""
+from copy import deepcopy
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
@@ -34,7 +36,7 @@ def manifest_entry(pin):
     return {key: pin[key] for key in ("bytes", "sha256")}
 
 
-def checked_manifest(raw):
+def _decode_manifest(raw):
     def unique(entries):
         result = {}
         for key, value in entries:
@@ -42,6 +44,31 @@ def checked_manifest(raw):
             result[key] = value
         return result
     return json.loads(raw, object_pairs_hook=unique)
+
+
+@lru_cache(maxsize=12)
+def _manifest_template(raw):
+    parsed = _decode_manifest(raw)
+    files = parsed.get("files") if isinstance(parsed, dict) else None
+    # Only flat pins can be safely copied with dict.copy. Never hand out
+    # nested mutable values belonging to a cached parse.
+    flat = isinstance(files, dict) and all(
+        isinstance(pin, dict) and pin.keys() == {"bytes", "sha256"}
+        and type(pin["bytes"]) is int and type(pin["sha256"]) is str
+        for pin in files.values())
+    return parsed, flat
+
+
+def checked_manifest(raw):
+    """Reuse only exact immutable input bytes. Live reads remain mandatory."""
+    if type(raw) is not bytes or len(raw) > 524288:
+        return _decode_manifest(raw)
+    template, flat = _manifest_template(raw)
+    if not flat:
+        return deepcopy(template)
+    return {key: ({name: pin.copy() for name, pin in value.items()}
+                  if key == "files" else deepcopy(value))
+            for key, value in template.items()}
 
 
 def current_file(name):
