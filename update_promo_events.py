@@ -2,8 +2,10 @@
 """Discover and recheck dated events from approved public official pages."""
 from __future__ import annotations
 
+import calendar
 import concurrent.futures
 import datetime as dt
+import hashlib
 import html
 import json
 import os
@@ -681,6 +683,25 @@ def date_range(text: str) -> tuple[str, str] | None:
     return result if _within_event_window(result) else None
 
 
+_KR_ONE_PIECE_MONTH = re.compile(
+    r"이벤트\s+기간\s*:?\s*(20[0-9]{2})\s*년\s*(0?[1-9]|1[0-2])\s*월"
+    r"\s+(?=이벤트\s+참가\s+방법|참가\s+방법|응모\s+기간)"
+)
+
+
+def _official_kr_one_piece_month(text: str, source: str, region: str, game: str) -> tuple[str, str] | None:
+    """Read month precision from the event's own section, never from signup dates."""
+    if (region != "KR" or game != "원피스 카드" or not re.fullmatch(
+            r"https://(?:www\.)?onepiece-cardgame\.kr/events/view\.do\?brdno=[0-9]{1,8}", source)):
+        return None
+    matches = _KR_ONE_PIECE_MONTH.findall(plain(text))
+    if len(matches) != 1:
+        return None
+    year, month = map(int, matches[0])
+    return (dt.date(year, month, 1).isoformat(),
+            dt.date(year, month, calendar.monthrange(year, month)[1]).isoformat())
+
+
 def detail_date_range(text: str) -> tuple[str, str] | None:
     """Extract an event period from an official detail page without using the news publication date."""
     explicit = explicit_local_date_range(text)
@@ -1108,6 +1129,22 @@ def _resolved_discovery_results(indexes, futures) -> list[tuple[list[dict], list
     return resolved
 
 
+def _discovery_link(root_url, region, href, label):
+    """Apply the existing source and title-region gates before detail I/O."""
+    if not EVENT_WORDS.search(label) or len(label) < 8:
+        return None
+    target = urllib.parse.urljoin(root_url, href).split("#", 1)[0]
+    try:
+        approved_url(target)
+    except ValueError:
+        return None
+    native = re.sub(r"\s+", " ", label).strip()[:140]
+    actual_region = event_region(region, native, target)
+    if actual_region is None:
+        return None
+    return target, native, actual_region
+
+
 def discover(index: tuple[str, str, str]) -> tuple[list[dict], list[str]]:
     region, game, root_url = index
     rows = []
@@ -1130,46 +1167,51 @@ def discover(index: tuple[str, str, str]) -> tuple[list[dict], list[str]]:
         links = sorted(parser.links, key=lambda entry:
                        urllib.parse.urljoin(root_url, entry[0]).split("#", 1)[0] in known)
         seen=set();detail_requests=0
+        detail_budget_reported = False
         for number,(href, label) in enumerate(links):
             if number>=MAX_REVIEWED_LINKS_PER_INDEX:
                 errors.append(f'{region} {game} 신규행사 탐색: link review budget reached');break
             if len(rows) >= MAX_DISCOVERED_PER_INDEX:
-                if any(EVENT_WORDS.search(text) and len(text) >= 8
-                       and urllib.parse.urljoin(root_url, href).split("#", 1)[0] not in known | seen
-                       for href, text in links[number:]):
+                if any(candidate[0] not in known | seen
+                       for h, text in links[number:]
+                       if (candidate := _discovery_link(root_url, region, h, text)) is not None):
                     errors.append(f'{region} {game} 신규행사 탐색: result budget reached · 추가 공지 미확인')
                 break
-            if not EVENT_WORDS.search(label) or len(label) < 8:
+            candidate = _discovery_link(root_url, region, href, label)
+            if candidate is None:
                 continue
-            target = urllib.parse.urljoin(root_url, href).split("#", 1)[0]
-            try:
-                approved_url(target)
-            except ValueError:
+            target, native, actual_region = candidate
+            if target in seen:
                 continue
-            if target in seen:continue
             seen.add(target)
             dates = date_range(label)
             detail_text = ""
+            month_precision = False
             if dates is None:
                 if detail_requests>=MAX_DETAIL_REQUESTS_PER_INDEX:
-                    errors.append(f'{region} {game} 신규행사 탐색: detail request budget reached');break
+                    if not detail_budget_reported:
+                        errors.append(f'{region} {game} 신규행사 탐색: detail request budget reached')
+                        detail_budget_reported = True
+                    # Keep the strictly bounded index scan: later notices may
+                    # already carry sufficient date evidence without a fetch.
+                    continue
                 detail_requests+=1
+                # Correlate one public notice without exposing its URL or query.
+                notice_key = hashlib.sha256(target.encode("utf-8")).hexdigest()[:16]
+                detail_context = f"{region} {game} 상세 확인"
                 try:
                     detail_text = fetch(target)
-                    dates = detail_date_range(detail_text)
-                    if dates is not None and not _within_event_window(dates):
-                        dates = None
+                    official_month = _official_kr_one_piece_month(detail_text, target, region, game)
+                    month_precision = official_month is not None
+                    dates = official_month if month_precision else detail_date_range(detail_text)
                 except (urllib.error.URLError, TimeoutError, OSError, ValueError, UnicodeDecodeError) as exc:
-                    errors.append(f'{region} {game} 상세 확인: {diagnostic_exception(exc)}')
-                    dates = None
-            if dates is None:
-                errors.append(f'{region} {game} 상세 확인: event date evidence missing')
-                continue
+                    errors.append(f"{detail_context}: {diagnostic_exception(exc)} [notice={notice_key}]")
+                    continue
+                if dates is None or not _within_event_window(dates):
+                    reason = "date_not_found" if dates is None else "date_out_of_window"
+                    errors.append(f"{detail_context}: event date evidence missing [{reason}; notice={notice_key}]")
+                    continue
             start, end = dates
-            native = re.sub(r"\s+", " ", label).strip()[:140]
-            actual_region = event_region(region, native, target)
-            if actual_region is None:
-                continue
             row = {
                 "game": game,
                 "region": actual_region,
@@ -1187,6 +1229,12 @@ def discover(index: tuple[str, str, str]) -> tuple[list[dict], list[str]]:
                 "source_grade": "official",
                 "discovered_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
             }
+            if month_precision:
+                year, month = map(int, start[:7].split("-"))
+                row.update(date_precision="month", claim_deadline=None,
+                           date_evidence_kind="kr_one_piece_official_event_month",
+                           date_label=f"{year}년 {month}월 · 정확한 일자 미발표",
+                           status="월 일정 공지 · 정확한 일자 미발표")
             row.update(discovery_display_fields(row))
             rows.append(row)
     except (urllib.error.URLError, TimeoutError, OSError, ValueError, UnicodeDecodeError) as exc:
@@ -1237,6 +1285,12 @@ def check_existing(item: dict) -> tuple[dict, str | None]:
                 dt.timezone.utc
             ).isoformat(timespec="seconds")
             collection_url = POKEMON_KR_NEWS
+        if checked.get("date_evidence_kind") == "kr_one_piece_official_event_month":
+            evidence = _official_kr_one_piece_month(
+                page, collection_url, checked.get("region"), checked.get("game"))
+            if (collection_url != checked.get("source") or evidence is None
+                    or evidence != (checked.get("start_date"), checked.get("end_date"))):
+                raise ValueError("공식 행사 월 일정 근거 변경 또는 누락")
         required = checked.get("required_evidence")
         if required:
             if not isinstance(required, list) or len(required) > 12 or not all(

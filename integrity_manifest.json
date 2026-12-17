@@ -4007,6 +4007,10 @@
       "sha256": "aa596e04954bc7aea8d748e77471c97216a905bbdf2730c3f3f62d3a52456f14",
       "bytes": 8349
     },
+    "execution/tests/test_korean_event_month_evidence_20261217.py": {
+      "sha256": "d36350ed229555e5d907eacca23fcde67ed03b6b14519bd713ec392e2962b45a",
+      "bytes": 4006
+    },
     "execution/tests/test_learning_scan_budget_v657.py": {
       "sha256": "807702ffe522c0301b37288c146bdeac27ca3eb8db7fd48ca3818e0e6d0bea52",
       "bytes": 4760
@@ -4115,9 +4119,17 @@
       "sha256": "83245384c1c19bf98c6d71a979d4935598744a8207696787d20c70e2f66c0d40",
       "bytes": 3904
     },
+    "execution/tests/test_promo_event_failure_attribution_20261217.py": {
+      "sha256": "2805b4c93d3f74b8a5b58981d7a1c1b21e3fcdb558912b9e5d3a7957d801748e",
+      "bytes": 2356
+    },
     "execution/tests/test_promo_event_venue_20261206.py": {
       "sha256": "995bd71ee3b317cd8534774290352f401fb7a1144a5781a34dddc77221051d05",
       "bytes": 4141
+    },
+    "execution/tests/test_promo_scope_before_budget_20261217.py": {
+      "sha256": "ade44a921e10d3dddbf8edd7851854845fa0d414f27d4ee1ddc7e08acc6a736e",
+      "bytes": 3301
     },
     "execution/tests/test_provider_wait_v657.py": {
       "sha256": "4962980f38cf0263f2e0a329f0ac1c536e4567a8036ede0598f8bcb29314baff",
@@ -7796,8 +7808,8 @@
       "bytes": 9483
     },
     "update_promo_events.py": {
-      "sha256": "0d926dad7ed456ec16032ee2e7c8deb07fee32463e04c5684b144a2ce7f7aa9d",
-      "bytes": 82626
+      "sha256": "76384d053acd75cbb3c2d16c5a8c0313b706335b160f5e0c316cbc5a612c4756",
+      "bytes": 85530
     },
     "update_purchase_sources.py": {
       "sha256": "8538ee95280bb8b376bb14187103ce9a2d78ab480e1130bc0c383d7153584f0f",
