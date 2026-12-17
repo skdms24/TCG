@@ -3028,8 +3028,8 @@
       "bytes": 31941
     },
     "collection_verification_gate_contextual.py": {
-      "sha256": "924d91e9320a322419bb01844edb86e30ae76bf136e32370cc2877edb1a28c90",
-      "bytes": 12176
+      "sha256": "f5d031d19b173ef2cb4b943c2f6d70041184a1a6c578addd3daf36aa0203fb93",
+      "bytes": 14251
     },
     "collector_live_independence_audit.py": {
       "sha256": "f98479b133cb1242331e50722b0a1e5da8b4d1e388e1f8a123118b8032ffa917",
@@ -8042,6 +8042,10 @@
     "execution/tests/test_drive_supplementary_budget.py": {
       "sha256": "18b905d6c95c1e6b5c4c0a637a3c6282b95e6e6bff06086ee204dd6fca16f2b7",
       "bytes": 1598
+    },
+    "execution/tests/test_provider_proof_binding.py": {
+      "sha256": "4af896385880aa27401273a261ea45161ec018dbce7cc16f536f00deb38e786b",
+      "bytes": 3441
     }
   },
   "mutable_json": {},

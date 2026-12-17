@@ -91,15 +91,60 @@ def _same_current_collection(root: Path, target: str, now: dt.datetime) -> dict[
     }
 
 
-def _blocked_provider_last_good_proof(root: Path, company: str, now: dt.datetime) -> dict[str, Any] | None:
+_PROVIDER_DOMAINS = {
+    "PSA": "psacard.com", "BGS": "beckett.com", "CGC": "cgccards.com",
+    "TAG": "taggrading.com", "BRG": "break.co.kr",
+}
+
+
+def _official_url(company, url):
+    domain = _PROVIDER_DOMAINS.get(company)
+    if not domain or not isinstance(url, str) or not base._valid_public_https(url):
+        return False
     try:
-        proof = _load(root / PROVIDER_PROOF_FILE)
-        snapshot = _load(root / "grading_company_updates.json")
-    except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError):
-        return None
-    if not isinstance(proof, dict) or proof.get("schema_version") != 1:
-        return None
+        parsed = urlparse(url)
+        host = (parsed.hostname or "").lower().rstrip(".")
+        return (host in base.GRADING_ALLOWED_HOSTS and host in {domain, "www." + domain}
+                and parsed.username is None and parsed.password is None
+                and parsed.port in (None, 443))
+    except ValueError:
+        return False
+
+
+def _unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate evidence field")
+        result[key] = value
+    return result
+
+
+def _provider_inputs(root):
+    # Read once per finding, so companies cannot see different file generations.
+    try:
+        return tuple(json.loads((root / name).read_text(encoding="utf-8"),
+                                object_pairs_hook=_unique_fields)
+                     for name in (PROVIDER_PROOF_FILE, "grading_company_updates.json"))
+    except (OSError, ValueError, RecursionError):
+        return None, None
+
+
+def _blocked_provider_last_good_proof(root: Path, company: str, now: dt.datetime, *, inputs=None) -> dict[str, Any] | None:
+    proof, snapshot = _provider_inputs(root) if inputs is None else inputs
     company = str(company or "").upper()
+    if not isinstance(proof, dict) or type(proof.get("schema_version")) is not int:
+        return None
+    # V2 is a company-indexed envelope. Each entry must pass every V1 check.
+    if proof["schema_version"] == 2:
+        providers = proof.get("providers")
+        if (set(proof) != {"schema_version", "providers"} or not isinstance(providers, dict)
+                or not set(providers) <= base.EXPECTED_GRADING_COMPANIES):
+            return None
+        proof = providers.get(company)
+    if (not isinstance(proof, dict) or type(proof.get("schema_version")) is not int
+            or proof["schema_version"] != 1):
+        return None
     if str(proof.get("provider") or "").upper() != company:
         return None
     policy = proof.get("policy") if isinstance(proof.get("policy"), dict) else {}
@@ -111,11 +156,8 @@ def _blocked_provider_last_good_proof(root: Path, company: str, now: dt.datetime
     }
     if any(policy.get(k) is not v for k, v in required_policy.items()):
         return None
-    try:
-        max_age = int(policy.get("max_age_seconds"))
-    except (TypeError, ValueError):
-        return None
-    if max_age <= 0 or max_age > MAX_PROVIDER_PROOF_AGE_SECONDS:
+    max_age = policy.get("max_age_seconds")
+    if type(max_age) is not int or not 0 < max_age <= MAX_PROVIDER_PROOF_AGE_SECONDS:
         return None
     observed = _timestamp(proof.get("observed_at"))
     expires = _timestamp(proof.get("expires_at"))
@@ -125,16 +167,20 @@ def _blocked_provider_last_good_proof(root: Path, company: str, now: dt.datetime
     if age < -BOUNDARY_SLOP_SECONDS or age > max_age or now > expires:
         return None
     source = str(proof.get("source_url") or "")
-    if not base._valid_public_https(source):
-        return None
-    host = (urlparse(source).hostname or "").lower().rstrip(".")
-    if host not in base.GRADING_ALLOWED_HOSTS:
+    if not _official_url(company, source):
         return None
     services = proof.get("services")
-    if not isinstance(services, list) or not services:
+    if (not isinstance(services, list) or not services
+            or not all(isinstance(item, dict) and isinstance(item.get("name"), str)
+                       and item["name"].strip() for item in services)):
         return None
-    canonical = json.dumps(services, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    if hashlib.sha256(canonical.encode("utf-8")).hexdigest() != proof.get("facts_sha256"):
+    try:
+        canonical = json.dumps(services, ensure_ascii=False, sort_keys=True,
+                               separators=(",", ":"), allow_nan=False)
+        digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    except (ValueError, RecursionError):
+        return None
+    if digest != proof.get("facts_sha256"):
         return None
 
     sources = snapshot.get("sources") if isinstance(snapshot, dict) else None
@@ -150,8 +196,11 @@ def _blocked_provider_last_good_proof(root: Path, company: str, now: dt.datetime
             return None
         if str(row.get("status") or "").lower() != "degraded":
             return None
-        error = str(row.get("last_error") or row.get("error") or "")
-        if _BLOCKED_PROVIDER_RE.search(error) is None:
+        if not _official_url(company, row.get("url")):
+            return None
+        errors = [row.get(k) for k in ("last_error", "error") if row.get(k)]
+        if not errors or any(not isinstance(e, str) or not _BLOCKED_PROVIDER_RE.fullmatch(e.strip())
+                             for e in errors):
             return None
     return {
         "provider": company,
@@ -173,8 +222,9 @@ def _contextualize_blocked_provider(root: Path, finding: dict[str, Any], now: dt
     companies = [str(item).upper() for item in (finding.get("companies") or []) if str(item).strip()]
     safe: list[dict[str, Any]] = []
     unsafe: list[str] = []
+    inputs = _provider_inputs(root)
     for company in companies:
-        proof = _blocked_provider_last_good_proof(root, company, now)
+        proof = _blocked_provider_last_good_proof(root, company, now, inputs=inputs)
         if proof is None:
             unsafe.append(company)
         else:
