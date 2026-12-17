@@ -5588,8 +5588,8 @@
       "bytes": 1038
     },
     "tablet_gdrive_publish.py": {
-      "sha256": "a299d0bda6c5b8541c34414f632b4fb8eaa514a140f9d47cdfb14dcf504fb45e",
-      "bytes": 20048
+      "sha256": "ec4ed619eb4a129e29d71ea15f9d1caf1399e4c64c667e1b9acb0fb627a6cf38",
+      "bytes": 21450
     },
     "tablet_gdrive_sync.py": {
       "sha256": "6e73f65fcf0d0b61ceb53c39e7f37c3ab60057f75179d07660111ab067305428",
@@ -5604,8 +5604,8 @@
       "bytes": 2059
     },
     "tablet_gdrive_sync_perf_v262.py": {
-      "sha256": "87895d385d41623beb12801fdd5c1f3244afc6b69c6bd5745d6d1e6cadbc0c61",
-      "bytes": 17900
+      "sha256": "e4e671c9105ee107ae9556ae338b58d33941c27495258f57666d32f07e676ce4",
+      "bytes": 19703
     },
     "tablet_image_auto_v2.js": {
       "sha256": "ad6fe6317fa6da5da5b5afa26302c7dc8dfa573178dde0e31cde9f56e7961628",
@@ -8042,6 +8042,14 @@
     "execution/tests/test_drive_supplementary_budget.py": {
       "sha256": "18b905d6c95c1e6b5c4c0a637a3c6282b95e6e6bff06086ee204dd6fca16f2b7",
       "bytes": 1598
+    },
+    "execution/drive_gate_handoff.py": {
+      "sha256": "78e581320abfb65522bba33e89c5b0839916fd9081edc2e1fdabc103ef2c90b5",
+      "bytes": 2823
+    },
+    "execution/tests/test_drive_replay.py": {
+      "sha256": "2d18bf25d6df0ca764abff5e1c01677d8f264bd1faab3c9bc3e74c4fe104a3f6",
+      "bytes": 8304
     }
   },
   "mutable_json": {},

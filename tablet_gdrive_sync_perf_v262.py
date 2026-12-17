@@ -201,6 +201,39 @@ def _require_secured_completed_receipt(state: Path, manifest: dict) -> None:
         raise RuntimeError("completed sync receipt lacks verified runtime health/main evidence")
 
 
+def _recover_completion(repo, state, manifest, completed):
+    """Recover only the final marker after a verified install and receipt retry."""
+    receipt, sent = _receipt_paths(state, manifest["run_id"])
+    if not receipt.exists() or not sent.exists():
+        return False
+    if receipt.is_symlink() or sent.is_symlink() or receipt.stat().st_size > core.MAX_MANIFEST_SIZE:
+        raise RuntimeError("unsafe or oversized recovery receipt")
+    payload = core.strict_json_loads(receipt.read_bytes())
+    if isinstance(payload, dict) and payload.get("status") == "FAILED_ROLLED_BACK":
+        return False
+    _require_secured_completed_receipt(state, manifest)
+    if payload.get("file_count") != len(core.OUTPUTS):
+        raise RuntimeError("incomplete sync evidence")
+    for item in manifest["files"]:
+        path = repo / item["name"]
+        if (path.is_symlink() or not path.is_file() or path.stat().st_size != item["size"]
+                or core.sha256(path) != item["sha256"]):
+            return False
+    if not core.health_ok() or not core.runtime_matches_main(manifest["main_sha"]):
+        return False
+    _atomic_write_text(completed, manifest["_manifest_name"] + "\n")
+    return True
+
+
+def _replace_receipt(state, manifest, status, details):
+    # A sent flag belongs to the previous contents of this run's receipt.
+    _, sent = _receipt_paths(state, manifest["run_id"])
+    if sent.is_symlink() or sent.parent.is_symlink():
+        raise RuntimeError("unsafe receipt marker")
+    sent.unlink(missing_ok=True)
+    return core.write_receipt(state, manifest, status, details)
+
+
 def _finalize_success_delivery(
     remote: str,
     remote_root: str,
@@ -267,6 +300,9 @@ def sync_once_receipt_fail_closed(repo: Path, remote: str, remote_root: str) -> 
             stage.mkdir()
             core.extract_bundle(bundle_path, stage, manifest)
             core.run_project_gates(repo, stage)
+            if _recover_completion(repo, state, manifest, completed):
+                print("[OK] 기존 적용 자료·서버·전송 영수증 재검증 후 완료 기록 복구")
+                return 0
 
             backup = state / "last_good" / manifest["run_id"]
             core.backup_current(repo, backup)
@@ -290,7 +326,7 @@ def sync_once_receipt_fail_closed(repo: Path, remote: str, remote_root: str) -> 
                     core.start_server(repo, state)
                 except Exception:
                     pass
-                receipt = core.write_receipt(
+                receipt = _replace_receipt(
                     state,
                     manifest,
                     "FAILED_ROLLED_BACK",
@@ -307,7 +343,7 @@ def sync_once_receipt_fail_closed(repo: Path, remote: str, remote_root: str) -> 
                     )
                 raise
 
-            receipt = core.write_receipt(
+            receipt = _replace_receipt(
                 state,
                 manifest,
                 "TABLET_SYNC_OK",

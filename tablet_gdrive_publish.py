@@ -119,7 +119,8 @@ def build_package(root: Path, output_dir: Path, *, run_id: str | None = None,
     output_dir.mkdir(parents=True, exist_ok=True)
 
     if run_gates:
-        publisher.gates(root)
+        from execution.drive_gate_handoff import checked_gates
+        checked_gates(root, publisher.gates)
     files = validate_source_files(root)
     main_sha = main_sha or trusted_main_sha(root)
     if not re.fullmatch(r"[0-9a-f]{40}", str(main_sha)):
@@ -395,6 +396,18 @@ def prune_remote_drive(remote: str = sync.DEFAULT_REMOTE,
     }
 
 
+def _upload_or_confirm(remote, local, remote_root, size, digest):
+    """A lost reply is recoverable only by reading back the same object."""
+    try:
+        _upload_one(remote, local, remote_root)
+    except subprocess.TimeoutExpired:
+        with tempfile.TemporaryDirectory(prefix="tcg-drive-ack-") as td:
+            received = Path(td) / local.name
+            sync.rclone_copyto(remote, f"{remote_root}/to_tablet/{local.name}", received)
+            if received.stat().st_size != size or sync.sha256(received) != digest:
+                raise ValueError("unconfirmed Drive transfer after timeout")
+
+
 def upload_package(bundle: Path, manifest_path: Path, manifest: dict, *,
                    remote: str = sync.DEFAULT_REMOTE,
                    remote_root: str = sync.DEFAULT_REMOTE_ROOT) -> dict:
@@ -404,6 +417,11 @@ def upload_package(bundle: Path, manifest_path: Path, manifest: dict, *,
     if expected != manifest:
         raise ValueError("manifest changed after package build")
 
+    info = expected["bundle"]
+    if (bundle.is_symlink() or manifest_path.is_symlink() or bundle.name != info["name"]
+            or bundle.stat().st_size != info["size"] or sync.sha256(bundle) != info["sha256"]):
+        raise ValueError("local Drive package changed before transfer")
+    manifest_size, manifest_hash = manifest_path.stat().st_size, sync.sha256(manifest_path)
     manifest_key = _package_key(manifest_path.name)
     bundle_key = _package_key(bundle.name)
     if manifest_key is None or bundle_key is None or manifest_key != bundle_key:
@@ -417,8 +435,10 @@ def upload_package(bundle: Path, manifest_path: Path, manifest: dict, *,
 
     # Bundle first, manifest last. The receiver only discovers manifest_*.json,
     # so an interrupted bundle upload cannot be applied.
-    _upload_one(remote, bundle, remote_root)
-    _upload_one(remote, manifest_path, remote_root)
+    _upload_or_confirm(remote, bundle, remote_root, info["size"], info["sha256"])
+    if sync.sha256(manifest_path) != manifest_hash:
+        raise ValueError("manifest changed during bundle transfer")
+    _upload_or_confirm(remote, manifest_path, remote_root, manifest_size, manifest_hash)
 
     with tempfile.TemporaryDirectory(prefix="tcg-drive-readback-") as td:
         td_path = Path(td)
@@ -426,6 +446,8 @@ def upload_package(bundle: Path, manifest_path: Path, manifest: dict, *,
         read_bundle = td_path / bundle.name
         sync.rclone_copyto(remote, f"{remote_root}/to_tablet/{manifest_path.name}", read_manifest)
         loaded = sync.load_manifest(read_manifest)
+        if loaded != expected or sync.sha256(read_manifest) != manifest_hash:
+            raise ValueError("Drive read-back manifest mismatch")
         sync.rclone_copyto(remote, f"{remote_root}/to_tablet/{bundle.name}", read_bundle)
         if read_bundle.stat().st_size != loaded["bundle"]["size"]:
             raise ValueError("Drive read-back bundle size mismatch")
