@@ -105,8 +105,10 @@ def fetch_binary(url, limit=library.MAX_IMAGE_BYTES):
             if getattr(resp, 'status', 200) != 200 or resp.geturl() != url:
                 raise ProviderError('출처 응답 오류')
             declared = resp.headers.get('Content-Length', '')
-            if declared and (not declared.isdecimal() or int(declared) > allowance):
+            if declared and (not declared.isdecimal() or int(declared) > limit):
                 raise ProviderError('응답 크기 제한 초과')
+            if declared and int(declared) > allowance:
+                raise policy.Deferred('다운로드 용량 예산 도달')
             mime = resp.headers.get('Content-Type', '').split(';', 1)[0].strip().lower()
             if mime and mime not in {'application/json', 'image/webp', 'image/jpeg', 'image/png', 'application/octet-stream'}:
                 raise ProviderError('출처 MIME 형식 오류')
@@ -115,13 +117,22 @@ def fetch_binary(url, limit=library.MAX_IMAGE_BYTES):
             while True:
                 if time.monotonic() >= deadline:
                     raise policy.Deferred('출처 응답시간 예산 도달')
-                chunk = read(min(65536, allowance + 1 - received))
+                # Do not probe beyond a shared quota to discover EOF.
+                if allowance < limit and received == allowance:
+                    if declared and int(declared) == received:
+                        break
+                    raise policy.Deferred('다운로드 용량 예산 도달')
+                chunk = read(min(65536, allowance + int(allowance == limit) - received))
+                received += len(chunk)
+                if received > limit:
+                    raise ProviderError('다운로드 크기 제한 초과')
+                if received > allowance:
+                    raise policy.Deferred('다운로드 용량 예산 도달')
+                if time.monotonic() >= deadline:
+                    raise policy.Deferred('출처 응답시간 예산 도달')
                 if not chunk:
                     break
                 chunks.append(chunk)
-                received += len(chunk)
-                if received > allowance:
-                    raise ProviderError('다운로드 크기 제한 초과')
             if declared and received != int(declared):
                 raise ProviderError('출처 응답 일부 누락')
             return b''.join(chunks)
@@ -134,6 +145,8 @@ def fetch_binary(url, limit=library.MAX_IMAGE_BYTES):
         received += len(ex.partial)
         raise ProviderError('출처 응답 일부 누락') from ex
     except (urllib.error.URLError, TimeoutError, OSError, HTTPException) as ex:
+        if isinstance(ex, TimeoutError) or isinstance(getattr(ex, 'reason', None), TimeoutError):
+            raise ProviderError('출처 연결 시간 초과') from None
         raise ProviderError('출처 연결 실패') from ex
     finally:
         budget.add_bytes(entry, min(received, allowance))

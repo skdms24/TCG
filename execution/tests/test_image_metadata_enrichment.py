@@ -35,6 +35,24 @@ class ImageFixture(unittest.TestCase):
 
 
 class ImageRotationTests(ImageFixture):
+    def test_small_remaining_quota_preserves_pending_page_without_more_downloads(self):
+        with patch.object(auto, '_candidate_batches', return_value=[(0,'pokemon|JP',5,'pokemon','JP')]), \
+                patch.object(auto, 'candidates_pokemon', return_value=[self.row, self.row]), \
+                patch.object(auto, '_complete_candidate_metadata', side_effect=lambda row: row), \
+                patch.object(auto.policy, 'RUN_BYTES', 4), \
+                patch.object(auto.urllib.request, 'build_opener') as opener:
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.status = 200
+            response.geturl.return_value = self.row['url']
+            response.headers = {'Content-Length': '6', 'Content-Type': 'image/png'}
+            result = auto.collect_once(self.repo, sleeper=lambda _: None)
+            self.assertTrue(result['deferred'])
+            self.assertEqual((result['saved'], result['errors'], result['scanned']), (0, 0, 1))
+            self.assertNotIn('pokemon|JP', auto._state(self.store)['pages'])
+            self.assertEqual(opener.return_value.open.call_count, 1)
+            response.read1.assert_not_called()
+
+
     def test_scryfall_filtered_batch_reaches_print_and_wraps(self):
         self.write('tcg_game_registry.json',{'schema_version':1,'games':[{'id':'mtg','canonical':'Magic'}]})
         def batches(state, priority):
@@ -170,5 +188,56 @@ class ImageMetadataTests(ImageFixture):
     def test_set_metadata_alone_never_joins_a_card(self):
         self.assertEqual(bridge.codes('pokemon',{'card_metadata':{'set_code':'SV1S'}}),[])
         self.assertEqual(bridge.codes('pokemon',{'card_metadata':{'card_code':'SV1S-001'}}),['SV1S001'])
+
+
+class ImageTransportTests(unittest.TestCase):
+    url = 'https://assets.tcgdex.net/en/card.png'
+
+    def download(self, declared, chunks, remaining=4, limit=8, times=None):
+        from unittest.mock import MagicMock
+        budget = MagicMock()
+        budget.byte_allowance.return_value = remaining
+        budget.remaining_seconds.return_value = 25
+        self.budget = budget
+        with patch.object(auto._BUDGET_CONTEXT, 'current', budget, create=True), \
+                patch.object(auto.urllib.request, 'build_opener') as opener, \
+                patch.object(auto.time, 'monotonic', side_effect=times, return_value=0):
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.status = 200
+            response.geturl.return_value = self.url
+            response.headers = {'Content-Length': declared, 'Content-Type': 'image/png'}
+            response.read1.side_effect = chunks
+            self.response = response
+            return auto.fetch_binary(self.url, limit)
+
+    def test_daily_remainder_defers_before_body(self):
+        with self.assertRaises(auto.policy.Deferred):
+            self.download('6', [])
+        self.response.read1.assert_not_called()
+
+    def test_undeclared_remainder_defers_and_counts_bytes(self):
+        with self.assertRaises(auto.policy.Deferred):
+            self.download('', [b'abcd'])
+        self.response.read1.assert_called_once_with(4)
+        self.assertEqual(self.budget.add_bytes.call_args.args[1], 4)
+
+    def test_late_eof_cannot_authorize_bytes(self):
+        with self.assertRaises(auto.policy.Deferred):
+            self.download('3', [b'abc', b''], times=[0, 1, 2, 3, 14])
+        self.assertEqual(self.budget.add_bytes.call_args.args[1], 3)
+
+    def test_explicit_transport_timeout_keeps_safe_hint(self):
+        from urllib.error import URLError
+        for error in (TimeoutError('private'), URLError(TimeoutError('private'))):
+            with self.assertRaisesRegex(auto.ProviderError, '시간 초과') as caught:
+                self.download('', [error])
+            self.assertNotIn('private', str(caught.exception))
+
+    def test_hard_cap_and_bad_lengths_still_fail(self):
+        for declared, chunks in [('9', []), ('bad', []), ('4', [b'a', b'']), ('', [b'123456789'])]:
+            with self.assertRaises(auto.ProviderError):
+                self.download(declared, chunks, remaining=8)
+        self.assertEqual(self.download('4', [b'abcd', b'']), b'abcd')
+
 
 if __name__=='__main__':unittest.main()
