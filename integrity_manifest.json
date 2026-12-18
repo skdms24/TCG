@@ -560,8 +560,8 @@
       "bytes": 787
     },
     ".github/workflows/v1025-full-coverage-successor.yml": {
-      "sha256": "4cb44fc716addd30ca4a4f3116165ba41eeb90ea69905893d34eede2bdd28502",
-      "bytes": 9690
+      "sha256": "3c4cabb8b1aa338a3a10d63b33d3b5857c1f6ee4c81fca04641be4574a178294",
+      "bytes": 10306
     },
     ".github/workflows/v1033-hot-game-identity.yml": {
       "sha256": "13ac1fc498e4f2a2b6f643e6a269d3570bad5586dd698e20f431839098d569ae",
@@ -8042,6 +8042,14 @@
     "execution/tests/test_drive_supplementary_budget.py": {
       "sha256": "18b905d6c95c1e6b5c4c0a637a3c6282b95e6e6bff06086ee204dd6fca16f2b7",
       "bytes": 1598
+    },
+    "execution/ci_v1025_root_partition.py": {
+      "sha256": "06984a8596308486e5d8d4a367a6a2c5ee3f07df65027eab4daa3538cee7e1a7",
+      "bytes": 3452
+    },
+    "execution/tests/test_ci_v1025_root_partition.py": {
+      "sha256": "a655f8d8ed5fb4741397da8c2927b277d6941fb3644528824c925bea7ab94449",
+      "bytes": 6933
     }
   },
   "mutable_json": {},

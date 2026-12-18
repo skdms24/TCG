@@ -40,17 +40,28 @@ jobs:
           TCG_REQUIRE_NODE: '1'
           SHARD: ${{ matrix.shard }}
         run: |
+          set -euo pipefail
+          selection="$(python - <<'PYTHON'
+          import os, sys
+          from pathlib import Path
+          from execution.ci_v1025_root_partition import root_inventory, partition_v1025_root_modules
+          groups, mode = partition_v1025_root_modules(root_inventory(Path('.')))
+          shard = int(os.environ['SHARD'])
+          if not 0 <= shard < len(groups):
+              raise ValueError('unknown root shard')
+          print('V1025_ROOT_PARTITION_MODE', mode, file=sys.stderr)
+          for path in groups[shard]:
+              print(path)
+          PYTHON
+          )"
+          test -n "$selection"
+          mapfile -t tests <<< "$selection"
+          test "${#tests[@]}" -gt 0
           set +e
-          shard_count=16
-          index=0
           total=0
           failed_count=0
           failed_files=""
-          for file in test_*.py; do
-            [ -f "$file" ] || continue
-            owner=$((index % shard_count))
-            index=$((index+1))
-            [ "$owner" -eq "$SHARD" ] || continue
+          for file in "${tests[@]}"; do
             total=$((total+1))
             echo "V1025_ROOT_START shard=$SHARD module=$file utc=$(date -u +%FT%TZ)"
             python -u -m unittest discover -v -s . -p "$file"
@@ -149,13 +160,13 @@ jobs:
           import collections, subprocess
           from pathlib import Path
           import yaml
-          root = sorted(p for p in subprocess.check_output(
-              ['git','ls-files'],text=True).splitlines()
-              if '/' not in p and p.startswith('test_') and p.endswith('.py'))
+          from execution.ci_v1025_root_partition import root_inventory, partition_v1025_root_modules
+          root = root_inventory(Path('.'))
           from execution.ci_capacity_successor import partition_sync_generations, sync_inventory
           sync = sync_inventory(Path('.'))
           assert len(root) > 400 and len(sync) > 100
-          root_groups = [root[i::16] for i in range(16)]
+          root_groups, root_mode = partition_v1025_root_modules(root)
+          print("V1025_ROOT_PARTITION_MODE", root_mode)
           sync_groups = partition_sync_generations(sync)
           for label, names, groups, matrix in (
               ('root', root, root_groups, 'root_regressions'),
@@ -178,6 +189,7 @@ jobs:
           python -m unittest discover -v -s tests -p 'test_v1026_legacy_browser_review.py'
           python -m unittest discover -v -s tests -p 'test_v1028_cross_device_ui.py'
           python -m unittest discover -v -s tests -p 'test_v1031_successor_main_push.py'
+          python -m unittest -v execution.tests.test_ci_v1025_root_partition
           python repository_integrity_guard.py
       - name: Execute every original final gate script without bypass
         env:
