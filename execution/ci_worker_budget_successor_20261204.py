@@ -152,6 +152,9 @@ def validate_worker_budget(*, current=False):
         if name == ALIGN and target.read_bytes() != expected:
             from execution.ci_freshness_gate_successor_20261205 import reviewed_freshness_gate_file
             expected = reviewed_freshness_gate_file(name, expected, repo=ROOT)
+        if name == FULL and target.read_bytes() != expected:
+            from execution.ci_v1025_root_partition_successor import reviewed_root_partition_file
+            expected = reviewed_root_partition_file(name, expected, repo=ROOT)
         assert target.read_bytes() == expected == _git('show', 'HEAD:' + name)
         assert current_pins[name] == {'sha256': hashlib.sha256(expected).hexdigest(), 'bytes': len(expected)}
         current_files[name] = expected

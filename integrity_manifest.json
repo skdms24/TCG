@@ -3324,8 +3324,8 @@
       "bytes": 2175
     },
     "execution/ci_worker_budget_successor_20261204.py": {
-      "sha256": "14863ce1b52a8b31cb49fbf66a45501e19af8e6206ac6f210cecf9cd281801f5",
-      "bytes": 7979
+      "sha256": "01446f91e262d1acb9b9ba4970433fc986ee6af47e15d34e272579d5b61ec663",
+      "bytes": 8216
     },
     "execution/csp_validation_cache.py": {
       "sha256": "249036c0cd157908396ff81ec765375435c54ec51c213e3ccbe69720b201d2d8",
@@ -8050,6 +8050,10 @@
     "execution/tests/test_ci_v1025_root_partition.py": {
       "sha256": "a655f8d8ed5fb4741397da8c2927b277d6941fb3644528824c925bea7ab94449",
       "bytes": 6933
+    },
+    "execution/ci_v1025_root_partition_successor.py": {
+      "sha256": "7c618f79e5c6d8af452ed53f27652a671a04da7e1de3c73c3725a864383116ef",
+      "bytes": 5321
     }
   },
   "mutable_json": {},
