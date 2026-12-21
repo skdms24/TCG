@@ -61,6 +61,34 @@ EXPANDED_FILES = {
 CAPACITY_FILES = {COLLECTOR, LIBRARY, "execution/tests/test_tablet_unified_runtime_v889.py"}
 
 
+# Narrow UI-only successor; the historical photo snapshot stays pinned.
+_CARD_VIEW_BEFORE = "854f5fd7c1799d38e96b308c377cd6dc5fd7925c"
+_CARD_VIEW_AFTER = "1b02337392c0e7e55d48de381300493f456aaece"
+_CARD_VIEW = "execution/tablet_card_view_v904.py"
+_CARD_VIEW_PIN = {
+    "sha256": "89e785b26eeb000e9521037a78a042dc20ebacf325663e5ede58b683a1766ab6",
+    "bytes": 20618,
+}
+
+
+def _exact_current_card_view(historical, entry):
+    git("merge-base", "--is-ancestor", EXPANDED, _CARD_VIEW_BEFORE)
+    git("merge-base", "--is-ancestor", _CARD_VIEW_AFTER, "HEAD")
+    assert git("rev-list", "--parents", "-n1", _CARD_VIEW_AFTER).decode().split() == [
+        _CARD_VIEW_AFTER, _CARD_VIEW_BEFORE]
+    delta = git("diff", "--name-only", "--no-renames", "-z", _CARD_VIEW_BEFORE, _CARD_VIEW_AFTER)
+    assert set(delta.decode().rstrip("\0").split("\0")) == {_CARD_VIEW, MANIFEST}
+    assert regular(_CARD_VIEW_BEFORE, _CARD_VIEW) == historical
+    before = manifest(regular(_CARD_VIEW_BEFORE, MANIFEST))
+    assert before["files"][_CARD_VIEW] == pin(historical)
+    current = regular(_CARD_VIEW_AFTER, _CARD_VIEW)
+    assert pin(current) == _CARD_VIEW_PIN
+    before["files"][_CARD_VIEW] = _CARD_VIEW_PIN
+    assert manifest(regular(_CARD_VIEW_AFTER, MANIFEST)) == before
+    assert regular("HEAD", _CARD_VIEW) == live(_CARD_VIEW) == current
+    assert entry == _CARD_VIEW_PIN
+
+
 @head_validation_request(share_objects=True)
 @live_request
 def validate_capacity():
@@ -88,9 +116,12 @@ def validate_capacity():
     for path in sorted(EXPANDED_FILES | CAPACITY_FILES):
         assert expanded["files"][path] == pin(regular(EXPANDED_BASE, path))
         after = regular(EXPANDED, path)
-        assert regular("HEAD", path) == live(path) == after, path
         expanded["files"][path] = pin(after)
-        assert entries[path] == pin(after), path
+        if path == _CARD_VIEW and live(path) != after:
+            _exact_current_card_view(after, entries[path])
+        else:
+            assert regular("HEAD", path) == live(path) == after, path
+            assert entries[path] == pin(after), path
     assert manifest(regular(EXPANDED, MANIFEST)) == expanded
     return True
 
