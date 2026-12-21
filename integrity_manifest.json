@@ -3496,8 +3496,8 @@
       "bytes": 30203
     },
     "execution/tablet_card_view_v904.py": {
-      "sha256": "ed8cc4d9fc6f989140c465aac183e83011f121ad79b5b8d3c2a168c4edc35039",
-      "bytes": 18498
+      "sha256": "89e785b26eeb000e9521037a78a042dc20ebacf325663e5ede58b683a1766ab6",
+      "bytes": 20618
     },
     "execution/tablet_catalog_bridge.py": {
       "sha256": "11c9a7662f7eeaf9dafb77048be5b3cd0688532c6b6f356b8e9f91073b159e0e",

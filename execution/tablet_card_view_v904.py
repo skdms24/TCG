@@ -129,6 +129,10 @@ def render(row, picture, *, fx=None):
     # grading from the existing general tool remains available.
     grade_without_photo=(row.get('kind') in ('CARD','PROMO')
                          and row.get('link_status')=='NEEDS_IMAGE')
+    photo_pair_pending=(row.get('kind') in ('CARD','PROMO')
+                        and bool(display_row.get('image_id'))
+                        and row.get('link_status')=='NEEDS_EXACT_IDENTITY'
+                        and not card_actions_blocked)
     if row.get('kind') not in ('CARD','PROMO'):
         # The frozen generic card renderer still emits individual-card grading
         # links for sealed BOX/packs. Correct only the current integrated view:
@@ -144,6 +148,9 @@ def render(row, picture, *, fx=None):
         # The shell click guard remains for previously rendered/legacy links.
         page=page.replace('<a href="/index.html?feature=auto-grade">등급 측정</a> · <a href="/index.html?feature=grading-economics">등급별 판매가 확인</a>',
                           '<span>카드 출처·식별정보 확인 전 등급·시세 자동 연결 보류</span>',1)
+    elif photo_pair_pending:
+        page=page.replace('<a href="/index.html?feature=auto-grade">등급 측정</a> · <a href="/index.html?feature=grading-economics">등급별 판매가 확인</a>',
+                          '<span>사진과 상품자료 대조 전 등급 측정·등급별 판매가 자동 연결 보류</span>',1)
     elif grade_without_photo:
         # Keep catalog market browsing/quotes; only card-scoped grading
         # links are unavailable until a real photo is collected.
@@ -190,6 +197,7 @@ def render(row, picture, *, fx=None):
         page=page.replace('<dt>판본</dt><dd>확인 필요</dd>',
                           '<dt>사진의 세부 판본</dt><dd>'+pending_printing+'</dd>')
     variants='<p class="tcg904-variants">이 카드의 발매 판본: '+esc(' · '.join(available))+' · 사진의 실제 판본과는 별도입니다.</p>' if available else ''
+    source=safe_url(facts.get('source'))
     quotes=[]
     for q in facts.get('prices',[]):
         # Do not surface zero, non-finite or malformed cached amounts. Only
@@ -198,7 +206,15 @@ def render(row, picture, *, fx=None):
             continue
         state='이전 참고가 보존 · 최신 유효 가격 확인 필요' if facts.get('price_state')=='RETAINED_NO_NEW_PRICE' else freshness(q['updated_at'])
         scope=(' · 세부 발매판 참고('+q['variant_ref']+')' if q.get('price_scope')=='DETAILED_VARIANT' else '')
-        quotes.append('<li>'+price_reference(q['amount'], q['currency'], fx)+'<span>'+esc(VARIANTS[q['variant']]+' · '+q['provider']+' '+q['metric']+scope)+'</span><small>'+esc(state+' · '+(q['updated_at'] or '갱신일 없음'))+'</small></li>')
+        label=VARIANTS[q['variant']]
+        basis=q['provider']+' '+q['metric']+scope
+        amount=price_reference(q['amount'],q['currency'],fx)
+        if photo_pair_pending:
+            heading='<strong class="tcg904-ref-variant">'+esc(label)+'</strong><br>'+amount
+        else:
+            heading=amount
+            basis=label+' · '+basis
+        quotes.append('<li>'+heading+'<span>'+esc(basis)+'</span><small>'+esc(state+' · '+(q['updated_at'] or '갱신일 없음'))+'</small></li>')
     # A conflicting source/photo identity cannot inherit a market quotation,
     # even if a caller supplied a cached candidate alongside the view row.
     # Historic read-only market references may remain on a manually opened
@@ -222,6 +238,24 @@ def render(row, picture, *, fx=None):
             market+='<p role="alert">카드 출처가 일부만 확인되어 등급·시세 자동 연결을 보류했습니다. 수집 완료 전에는 확인된 정보만 표시합니다.</p>'
         else:
             market+='<p role="alert">카드 연결 상태를 확인할 수 없어 등급·시세 자동 연결을 보류했습니다. 검증된 원본과 판본을 다시 확인하세요.</p>'
+    if photo_pair_pending:
+        needed=[]
+        if not text(metadata.get('printing'),80):
+            needed.append('사진의 홀로·리버스 등 인쇄판본' if pokemon_card else '사진의 인쇄판본')
+        if not text(metadata.get('language'),40):
+            needed.append('사진의 언어')
+        if not (text(metadata.get('set_code'),40) or text(metadata.get('set_name'),130)):
+            needed.append('사진의 세트')
+        market+='<p>대조 필요: '+(' · '.join(needed) or '상품 출처와 사진의 세트·언어·인쇄판본')+' 확인.</p>'
+        market+='<div class="tcg904-compare"><p><strong>사진 원본과 카드 자료 대조</strong></p>'
+        market+='<p><a href="'+esc(display_row['image_url'],quote=True)+'" target="_blank" rel="noopener">사진 원본 열기 ↗</a>'
+        if source:
+            market+=' · <a href="'+esc(source,quote=True)+'" target="_blank" rel="noopener noreferrer">카드 자료 열기 ↗</a>'
+        else:
+            market+=' · <span>카드 자료 링크 미확인</span>'
+        market+='</p></div>'
+        if quotes:
+            market+='<p><strong>이 사진의 판본 가격이 아닙니다.</strong> 아래는 공급사가 공개한 판본별 참고가입니다.</p>'
     if quotes:
         market+='<ul>'+''.join(quotes)+'</ul><p>공급사 제공 가격입니다. 실제 체결가·사진의 정확한 판본·등급별 판매가를 확정하지 않습니다.</p>'
     else:
@@ -231,7 +265,6 @@ def render(row, picture, *, fx=None):
                  else '공급사에 가격 자료가 없습니다. 다른 판본·카드의 가격을 대신 표시하지 않았습니다.' if facts
                  else '카드 상세·가격 수집 대기 · 수집·자료 갱신에서 보완 수집을 실행할 수 있습니다.')
         market+='<p>'+missing+'</p>'
-    source=safe_url(facts.get('source'))
     if source:
         market+='<small>상세 확인 '+esc(facts.get('checked_at') or '미확인')+'</small> <a href="'+esc(source,quote=True)+'" target="_blank" rel="noopener noreferrer">카드 상세 근거 ↗</a>'
     if facts.get('retained_fields') or facts.get('set_facts_retained'):
@@ -250,7 +283,7 @@ def render(row, picture, *, fx=None):
     printing=text(metadata.get('printing'),80)
     conflict_attr=' data-source-identity-conflict="true"' if row.get('card_facts_conflict') is True else ''
     blocked_attr=' data-card-actions-blocked="true"' if card_actions_blocked else ''
-    grade_attr=' data-card-grade-blocked="true"' if grade_without_photo else ''
+    grade_attr=' data-card-grade-blocked="true"' if grade_without_photo or photo_pair_pending else ''
     page=page.replace('<article ', '<article'+conflict_attr+blocked_attr+grade_attr+' data-card-code="'+esc(metadata.get('card_code') or '',quote=True)+'"'
                       +' data-set-code="'+esc(set_code,quote=True)+'"'
                       +' data-printing="'+esc(printing,quote=True)+'" ',1)
