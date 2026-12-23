@@ -24,6 +24,15 @@ def _run(args: list[str], timeout: float = 2.0) -> str:
     return completed.stdout.strip() if completed.returncode == 0 else ""
 
 
+def _run_exact_line(args: list[str], timeout: float = 2.0) -> str:
+    try:
+        completed = subprocess.run(args, check=False, capture_output=True, text=True, timeout=timeout)
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        return ""
+    value = completed.stdout
+    return value[:-1] if completed.returncode == 0 and value.endswith("\n") and value.count("\n") == 1 else ""
+
+
 def _sha40(value: Any) -> str | None:
     text = str(value or "").strip().lower()
     if len(text) != 40 or any(char not in "0123456789abcdef" for char in text):
@@ -200,7 +209,9 @@ def build_report(
     delivery_git = {
         **git,
         "origin_main": _run(["git", "-C", str(root), "rev-parse", "refs/remotes/origin/main"]),
-        "origin_url": _run(["git", "-C", str(root), "remote", "get-url", "origin"]),
+        "origin_url": _run_exact_line(["git", "-C", str(root), "remote", "get-url", "--all", "origin"]),
+        "origin_raw": _run_exact_line(["git", "-C", str(root), "config", "--get-all", "remote.origin.url"]),
+        "canonical_fetch_url": _run_exact_line(["git", "-C", str(root), "ls-remote", "--get-url", "https://github.com/skdms24/TCG.git"]),
     }
     report["delivery"] = evaluate(root, delivery_git, health, runtime)
     return report

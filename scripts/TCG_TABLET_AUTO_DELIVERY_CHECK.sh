@@ -4,12 +4,12 @@
 set -u
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 REMOTE="${TCG_GDRIVE_REMOTE:-gdrive}"
-REMOTE_ROOT="${TCG_GDRIVE_ROOT:-TCG_Grader_Sync}"
+REMOTE_ROOT="${TCG_GDRIVE_ROOT:-TCG_Grader_Sync/skdms24-TCG}"
 MODE="${1:-status}"
 
 valid_target() {
   [[ "$REMOTE" =~ ^[a-zA-Z0-9_-]+$ ]] &&
-  [[ "$REMOTE_ROOT" =~ ^[a-zA-Z0-9_/-]+$ ]] &&
+  [[ "$REMOTE_ROOT" == "TCG_Grader_Sync/skdms24-TCG" ]] &&
   [[ "/$REMOTE_ROOT/" != *"/../"* ]] &&
   [[ "/$REMOTE_ROOT/" != *"/./"* ]]
 }
@@ -70,7 +70,7 @@ status() {
       echo 'DRIVE_FOLDERS=unreachable'
     fi
   fi
-  if [ -d "$HOME/.local/state/tcg-grader/gdrive-sync" ]; then
+  if [ -d "$HOME/.local/state/tcg-grader/gdrive-sync-skdms24-TCG" ]; then
     echo 'RECEIVER_LOCAL_STATE=present'
   else
     echo 'RECEIVER_LOCAL_STATE=missing'

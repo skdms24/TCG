@@ -47,6 +47,7 @@ LAST_GOOD_KEEP = 8
 
 def bounded_list_manifests(remote: str, remote_root: str) -> list[str]:
     """List only manifests that could still pass the 7-day freshness gate."""
+    remote_root = core.require_generation_root(remote_root)
     target = f"{remote}:{remote_root}/to_tablet"
     out = core.run(
         [
@@ -70,13 +71,7 @@ def pinned_ensure_exact_main(repo: Path, expected_sha: str) -> None:
     if not (repo / ".git").exists():
         raise ValueError("TCG repository not found")
     origin = core.run(["git", "remote", "get-url", "origin"], cwd=repo, capture=True)
-    ok = origin.rstrip("/") in {
-        "https://github.com/wlghks24/-tcg-grader",
-        "https://github.com/wlghks24/-tcg-grader.git",
-        "git@github.com:wlghks24/-tcg-grader.git",
-    }
-    if not ok:
-        raise ValueError("untrusted git origin")
+    core.validate_git_origin(origin)
     if not isinstance(expected_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", expected_sha):
         raise ValueError("invalid expected main sha")
 
@@ -155,6 +150,7 @@ def strict_flush_pending_receipts(remote: str, remote_root: str, state: Path) ->
     upload must not be hidden behind a later "no new manifest" or "already applied"
     success message.
     """
+    remote_root = core.require_generation_root(remote_root)
     folder = state / "receipts"
     if not folder.exists():
         return
@@ -168,6 +164,12 @@ def strict_flush_pending_receipts(remote: str, remote_root: str, state: Path) ->
             if sent.is_symlink() or not sent.is_file():
                 raise RuntimeError(f"unsafe sent marker: {sent.name}")
             continue
+        raw = receipt.read_bytes()
+        if len(raw) > core.MAX_MANIFEST_SIZE:
+            raise RuntimeError("pending receipt is too large")
+        payload = core.strict_json_loads(raw)
+        if not isinstance(payload, dict) or payload.get("repository") != core.REPO:
+            raise RuntimeError("pending receipt belongs to another repository")
         core.rclone_upload(remote, receipt, f"{remote_root}/receipts/{receipt.name}")
         _mark_receipt_sent(receipt)
 
@@ -209,6 +211,7 @@ def _finalize_success_delivery(
     receipt: Path,
 ) -> None:
     """Commit completion only after remote receipt delivery succeeds."""
+    remote_root = core.require_generation_root(remote_root)
     core.rclone_upload(remote, receipt, f"{remote_root}/receipts/{receipt.name}")
     _mark_receipt_sent(receipt)
     _atomic_write_text(completed, manifest_name + "\n")
@@ -222,8 +225,9 @@ def sync_once_receipt_fail_closed(repo: Path, remote: str, remote_root: str) -> 
     strictly after remote TABLET_SYNC_OK receipt delivery.
     """
     remote = core.safe_remote_name(remote)
-    remote_root = core.safe_remote_root(remote_root)
-    state = Path.home() / ".local" / "state" / "tcg-grader" / "gdrive-sync"
+    remote_root = core.require_generation_root(remote_root)
+    core.validate_git_origin(core.run(["git", "remote", "get-url", "origin"], cwd=repo, capture=True))
+    state = core.state_root()
     state.mkdir(parents=True, exist_ok=True)
     lock = state / "sync.lock"
     try:

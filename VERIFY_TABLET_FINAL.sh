@@ -4,13 +4,28 @@ set -eu
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd)"
 cd "$SCRIPT_DIR"
 
-OFFICIAL_REPO="wlghks24/-tcg-grader"
+OFFICIAL_REPO="skdms24/TCG"
+OFFICIAL_HTTPS="https://github.com/skdms24/TCG.git"
 is_official_origin() {
   case "${1:-}" in
-    https://github.com/wlghks24/-tcg-grader|https://github.com/wlghks24/-tcg-grader.git|https://github.com/wlghks24/-tcg-grader/|https://github.com/wlghks24/-tcg-grader.git/|git@github.com:wlghks24/-tcg-grader|git@github.com:wlghks24/-tcg-grader.git|ssh://git@github.com/wlghks24/-tcg-grader|ssh://git@github.com/wlghks24/-tcg-grader.git)
+    https://github.com/skdms24/TCG|https://github.com/skdms24/TCG.git|https://github.com/skdms24/TCG/|https://github.com/skdms24/TCG.git/|git@github.com:skdms24/TCG|git@github.com:skdms24/TCG.git|ssh://git@github.com/skdms24/TCG|ssh://git@github.com/skdms24/TCG.git)
       return 0 ;;
     *) return 1 ;;
   esac
+}
+
+canonical_origin_config() {
+  # Require exactly one literal origin, and reject Git URL rewriting before a
+  # canonical fetch can write refs/remotes/origin/main.
+  local raw resolved literal
+  # Sentinel preserves trailing blank rows that shell substitution would strip.
+  raw="$(git config --get-all remote.origin.url 2>/dev/null && printf .)" || return 1
+  resolved="$(git remote get-url --all origin 2>/dev/null && printf .)" || return 1
+  literal="$(git ls-remote --get-url "$OFFICIAL_HTTPS" 2>/dev/null && printf .)" || return 1
+  raw="${raw%$'\n.'}"
+  resolved="${resolved%$'\n.'}"
+  literal="${literal%$'\n.'}"
+  is_official_origin "$raw" && [ "$raw" = "$resolved" ] && [ "$literal" = "$OFFICIAL_HTTPS" ]
 }
 
 echo "========================================"
@@ -330,7 +345,7 @@ grep -Fq 'GRAPHIFY_VERSION="${GRAPHIFY_VERSION:-0.9.53}"' SETUP_GRAPHIFY_TERMUX.
 grep -Fxq '.codex/' .graphifyignore
 grep -Fxq '.agents/' .graphifyignore
 grep -Fxq 'AGENTS.md' .graphifyignore
-grep -Fq 'OFFICIAL_HTTPS="https://github.com/wlghks24/-tcg-grader.git"' ANDROID_UPDATE_AND_START.sh
+grep -Fq 'OFFICIAL_HTTPS="https://github.com/skdms24/TCG.git"' ANDROID_UPDATE_AND_START.sh
 grep -Fq 'mktemp -d "$RUNTIME_BACKUP_DIR/' ANDROID_UPDATE_AND_START.sh
 grep -Fq 'if [ -L "$RUNTIME_BACKUP_DIR" ]; then' ANDROID_UPDATE_AND_START.sh
 grep -Fq 'if [ -L "$changed" ]; then' ANDROID_UPDATE_AND_START.sh
@@ -342,7 +357,7 @@ if grep -F 'find "$RUNTIME_BACKUP_DIR"' ANDROID_UPDATE_AND_START.sh >/dev/null; 
   echo "[오류] Android 런타임 복원본을 실제 생성 경로가 아닌 디렉터리 정렬로 다시 선택합니다."
   exit 17
 fi
-grep -Fq "OFFICIAL_HTTPS='https://github.com/wlghks24/-tcg-grader.git'" ANDROID_RECOVER_UPDATE.sh
+grep -Fq "OFFICIAL_HTTPS='https://github.com/skdms24/TCG.git'" ANDROID_RECOVER_UPDATE.sh
 grep -Fq 'feature_category_nav.css' index.html
 grep -Fq 'feature_category_nav.js' index.html
 grep -Fq 'ui_app_shell_v272.css?v=272' index.html
@@ -382,9 +397,8 @@ fi
 
 if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   origin_url="$(git remote get-url origin 2>/dev/null || true)"
-  if ! is_official_origin "$origin_url"; then
+  if ! canonical_origin_config; then
     echo "[오류] origin 원격 저장소가 공식 TCG 저장소($OFFICIAL_REPO)가 아닙니다."
-    echo "       현재 origin: ${origin_url:-없음}"
     exit 21
   fi
   echo "[8/9] 공식 GitHub origin 확인: OK"
