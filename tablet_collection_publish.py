@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 
-REPO = 'wlghks24/-tcg-grader'
+REPO = 'skdms24/TCG'
 RECEIPT = 'tablet_collection_receipt.json'
 OUTPUTS = tuple('releases.json promo_events.json supplementary_candidates.json social_event_candidates.json purchase_signals.json social_stock_signals.json market_prices.json market_watch.json purchase_sources.json exchange_rates.json grading_company_updates.json graded_photo_candidates.json source_collection_stats.json adaptive_collection_stats.json auto_update_report.json auto_update_issues.json tcg_live_data.json'.split())
 

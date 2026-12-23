@@ -27,6 +27,8 @@ on:
       - 'tablet_runtime_probe.py'
       - 'test_runtime_delivery_guards.py'
       - 'test_termux_canonical_fetch_v257.py'
+      - 'execution/tests/test_tablet_repo_cutover_20261223.py'
+      - 'execution/tablet_repository_cutover_preflight_20261223.py'
       - 'tablet_runtime_qa.py'
       - 'test_tablet_runtime_qa_integration.py'
       - 'START_TCG_UPDATER_ANDROID.sh'
@@ -58,6 +60,8 @@ jobs:
           python -m unittest -v test_verified_collection_neural_v211.py
           python -m unittest -v test_verified_collection_job_neural_v212.py
           python -m unittest -v test_termux_canonical_fetch_v257.py
+          python -m unittest -v execution.tests.test_tablet_repo_cutover_20261223
+          python -m unittest -v execution.tests.test_drive_repository_cutover execution.tests.test_drive_strict_cutover_20261223 execution.tests.test_tablet_diagnostic_cutover_20261223
       - name: Verify boot supervisor diagnostics and health route
         run: |
           grep -Fq 'api/v135-health' ANDROID_AUTO_START_INSTALL.sh
@@ -92,11 +96,11 @@ jobs:
           grep -Fq 'Android 업데이트 스크립트 자기복구 완료' ANDROID_UPDATE_AND_START.sh
       - name: Verify official remote pinning contracts
         run: |
-          grep -Fq 'OFFICIAL_REPO="wlghks24/-tcg-grader"' ANDROID_UPDATE_AND_START.sh
-          grep -Fq 'OFFICIAL_HTTPS="https://github.com/wlghks24/-tcg-grader.git"' ANDROID_UPDATE_AND_START.sh
+          grep -Fq 'OFFICIAL_REPO="skdms24/TCG"' ANDROID_UPDATE_AND_START.sh
+          grep -Fq 'OFFICIAL_HTTPS="https://github.com/skdms24/TCG.git"' ANDROID_UPDATE_AND_START.sh
           grep -Fq 'git fetch "$OFFICIAL_HTTPS" refs/heads/main:refs/remotes/origin/main' ANDROID_UPDATE_AND_START.sh
-          grep -Fq "OFFICIAL_REPO='wlghks24/-tcg-grader'" ANDROID_RECOVER_UPDATE.sh
-          grep -Fq "OFFICIAL_HTTPS='https://github.com/wlghks24/-tcg-grader.git'" ANDROID_RECOVER_UPDATE.sh
+          grep -Fq "OFFICIAL_REPO='skdms24/TCG'" ANDROID_RECOVER_UPDATE.sh
+          grep -Fq "OFFICIAL_HTTPS='https://github.com/skdms24/TCG.git'" ANDROID_RECOVER_UPDATE.sh
           grep -Fq 'git fetch "$OFFICIAL_HTTPS" refs/heads/main:refs/remotes/origin/main' ANDROID_RECOVER_UPDATE.sh
           grep -Fq 'git fetch "$OFFICIAL_HTTPS" refs/heads/main:refs/remotes/origin/main' TABLET_SCHEDULED_UPDATE.sh
           ! grep -Fq 'git fetch --prune "$OFFICIAL_HTTPS"' ANDROID_UPDATE_AND_START.sh

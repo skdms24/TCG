@@ -73,16 +73,25 @@ def evaluate(
     recorded = _sha(update.get("LOCAL_SHA"))
     local_origin = _sha(git.get("origin_main"))
     official = git.get("origin_url") in (
-        "https://github.com/wlghks24/-tcg-grader",
-        "https://github.com/wlghks24/-tcg-grader.git",
-        "git@github.com:wlghks24/-tcg-grader.git",
+        "https://github.com/skdms24/TCG",
+        "https://github.com/skdms24/TCG.git",
+        "https://github.com/skdms24/TCG/",
+        "https://github.com/skdms24/TCG.git/",
+        "git@github.com:skdms24/TCG",
+        "git@github.com:skdms24/TCG.git",
+        "ssh://git@github.com/skdms24/TCG",
+        "ssh://git@github.com/skdms24/TCG.git",
+    ) and git.get("origin_raw") == git.get("origin_url") and (
+        git.get("canonical_fetch_url") == "https://github.com/skdms24/TCG.git"
     )
     fresh = _fresh(update.get("LAST_CHECK"), now)
     code_ok = (disk is not None and disk == recorded == remote == local_origin
                and official and git.get("branch") == "main" and fresh
+               and update.get("SOURCE_REPOSITORY") == "skdms24/TCG"
+               and update.get("SOURCE_REMOTE") == "https://github.com/skdms24/TCG.git"
                and update.get("RESULT") in ("UP_TO_DATE", "UPDATED"))
     code_status = "LOCAL_MAIN_CHECK_VERIFIED" if code_ok else "MAIN_UPDATE_UNVERIFIED"
-    if update.get("RESULT") in ("FETCH_FAILED", "LOCAL_CHANGES_HOLD", "UPDATE_FAILED", "POSTCHECK_MISMATCH"):
+    if update.get("RESULT") in ("FETCH_FAILED", "LOCAL_CHANGES_HOLD", "UPDATE_FAILED", "POSTCHECK_MISMATCH", "ORIGIN_MISMATCH_HOLD"):
         code_status = "MAIN_UPDATE_HOLD"
     running = _sha(runtime.get("running_build_sha"))
     if disk and running and running != disk:

@@ -1,7 +1,7 @@
 {
   "version": 2,
   "engine": "v109-card-identity-ocr-learning",
-  "generated_at": "2026-12-13T15:01:01+00:00",
+  "generated_at": "2026-12-23T04:10:04+00:00",
   "files": {
     ".github/workflows/agent-skills-guard.yml": {
       "sha256": "8da53795c2629debb8ff2085b61e2020792d49217429484e37a7177b5bcf642b",
@@ -16,8 +16,8 @@
       "bytes": 2896
     },
     ".github/workflows/android-updater-guard.yml": {
-      "sha256": "f00fed1b3a9bc8b77f765ed3d273e03719309e2ce52953cb82ae0009ac566b48",
-      "bytes": 8846
+      "sha256": "0a3d6fb18a2bd5c122f23ea5a9c5d64241d17f81c62189b06e524b7883a2f144",
+      "bytes": 9208
     },
     ".github/workflows/apply-android-manual-proof-input-v164.yml": {
       "sha256": "9bdbb70899c37a837a57da82f55015084ef742688d0e8c08d6b1f29d78edb4a6",
@@ -364,8 +364,8 @@
       "bytes": 1303
     },
     ".github/workflows/gpt-tcg-drive-package.yml": {
-      "sha256": "1e0f7daefb58ca8bb11c145b92613361da55dcf40d3bf010bc879bc3e3a32510",
-      "bytes": 12547
+      "sha256": "c0fbea2e13c011ede3886425f7610e5802a17a01c68f285ed12962de04fe8f52",
+      "bytes": 12590
     },
     ".github/workflows/grading-company-watch.yml": {
       "sha256": "3e2ee9e01a3fc55efbb8b19b40c1b4cef4a0d85bf8b0cecef0add9149b5210ee",
@@ -536,8 +536,8 @@
       "bytes": 27974
     },
     ".github/workflows/tcg-verified-gpt-drive-handoff.yml": {
-      "sha256": "414f749a604a1cc349cff9771c870d4d338d6124e2f68af813f1c9f02914b41a",
-      "bytes": 6354
+      "sha256": "a6ab34a9c55e3a4c5c5228a1650dae7afb4ac25ff0ac321b4faa16f495a746b9",
+      "bytes": 6398
     },
     ".github/workflows/ui-review-v1003-regression.yml": {
       "sha256": "4b524675a2a4a4ad0c3f25cd3a8981bdf3866db6958305a0410d3609ba68baea",
@@ -604,12 +604,12 @@
       "bytes": 199
     },
     "ANDROID_RECOVER_UPDATE.sh": {
-      "sha256": "142d859c1646c3687e9950e5e54e44698b9033f72bfe9695621a2442a24039ff",
-      "bytes": 2632
+      "sha256": "6d7ef39bb99bca08f7ad91727c91937ee2d87717f6387d40d2aad15feeb0c416",
+      "bytes": 3195
     },
     "ANDROID_UPDATE_AND_START.sh": {
-      "sha256": "4063f402bfb4a516b47745596a1f00723bfb674a4e0ea0260c9b2a6c1c3e5931",
-      "bytes": 20325
+      "sha256": "d2b6523d013ecff00370fa4a336f0286c099066e4cdb8a7753dda0e7f0e6091f",
+      "bytes": 21055
     },
     "BACKUP_TCG_LEARNING_DATA.bat": {
       "sha256": "e0d2ae003b4246b9c2218485f9309adb920de547db24a7a72691b178349256a8",
@@ -736,16 +736,16 @@
       "bytes": 989
     },
     "TABLET_GDRIVE_SYNC_CONTRACT.json": {
-      "sha256": "2f1e575ea01f7a67145b3fcc399d07cfb721ed156b438c274ff234db89509969",
-      "bytes": 1198
+      "sha256": "682e98276108bf71e5b0c4053d30a781b07f40acbc158c3b130fdd102b086049",
+      "bytes": 1201
     },
     "TABLET_GDRIVE_SYNC_INSTALL.sh": {
-      "sha256": "76e67e140e8720125364ed2f236bd2b9a44258498d81903accc5b002152dbacf",
-      "bytes": 5028
+      "sha256": "e5835760af359f1619a08fb4a66072d265ff8b06f0dacec1b5f550785ba6e227",
+      "bytes": 5594
     },
     "TABLET_SCHEDULED_UPDATE.sh": {
-      "sha256": "b6bd75a65089cf8e34a168eadcd4d05da1591d24301171da2204ea4f987e26c6",
-      "bytes": 21353
+      "sha256": "17ec1af625da3ec1be1926341a0c3a196c3ca38c6ae898a8530d978db74bae63",
+      "bytes": 22781
     },
     "TCG_AUTO_UPDATE.bat": {
       "sha256": "0c80ed7f5a218d52cb6594032fac9180571598c776f786332a7fb53ed89f42da",
@@ -2572,8 +2572,8 @@
       "bytes": 3437
     },
     "VERIFY_TABLET_FINAL.sh": {
-      "sha256": "6efceea57803b7aa90273a3157da71f35cfa50cbdca38dbf486c12052a1ceaef",
-      "bytes": 18776
+      "sha256": "6ad6ce825f01e6f9381009fea1c760b153a90752fac2d6d122bd05a520b96f9f",
+      "bytes": 19380
     },
     "VERIFY_TABLET_RUNTIME.sh": {
       "sha256": "eb178bd6e30fdd2bb24b97c49a996b276f0bbc6db08481b046cb9a95506ee0bb",
@@ -3520,16 +3520,16 @@
       "bytes": 6927
     },
     "execution/tablet_delivery_status_v1005.py": {
-      "sha256": "c42992e36e696b53f0f194f6b408583c326d85dab79aedc5953af39a9d0977e8",
-      "bytes": 5185
+      "sha256": "743eecf695dc024de8d1c603cf43761f25c548a7de88c1dd25352c532040accc",
+      "bytes": 5699
     },
     "execution/tablet_device_readback_v897.py": {
       "sha256": "5146e889ba3c17c5a0bfaeda83312731faf96414faa80f04bee77fccfb8098c3",
       "bytes": 7609
     },
     "execution/tablet_diagnostic_summary.py": {
-      "sha256": "010b2d75a16f469be6ed453845b821977bcf08216c737ed6dd5f60d1511a38dd",
-      "bytes": 6108
+      "sha256": "bfa408a12a39d66f334ca1c1e13237dd72eeea145ab0b2c9949e2dc6ce952ddd",
+      "bytes": 6890
     },
     "execution/tablet_display_fast_v901.py": {
       "sha256": "26ad626000cfe7b941ecd87cfc44cddc668aa139d46ce2008623aca4dba1617b",
@@ -3652,8 +3652,8 @@
       "bytes": 13497
     },
     "execution/tablet_preserved_update.py": {
-      "sha256": "16c51910272647fbdff151433a68b63a19cea163e6acd3422e0936f011151a9a",
-      "bytes": 23037
+      "sha256": "1338753a8e0bc8591b2290e894e526e557eb686cf1171caa67093f197ae85123",
+      "bytes": 23972
     },
     "execution/tablet_provider_json_v900.py": {
       "sha256": "f3b7dc01440c3fb0a8d91e171b7c8020463c1220484b78ad45cff3718dfaaf40",
@@ -3662,6 +3662,10 @@
     "execution/tablet_public_image_identity_audit_v887.py": {
       "sha256": "6d7edd20aa031005b9f0ab31a59f61c8f0463498a2a2dcf87692b4db21bc0e72",
       "bytes": 3501
+    },
+    "execution/tablet_repository_cutover_preflight_20261223.py": {
+      "sha256": "119065798eaf3815e1527033e62d44824206e260facbf9d982f14eb707a11a57",
+      "bytes": 5880
     },
     "execution/tablet_runtime_handoff.py": {
       "sha256": "2233d189195f9553b95f676e7879e4462cab2f67ed4f97073c77314b0e0a619e",
@@ -3826,6 +3830,18 @@
     "execution/tests/test_deployment_repairs_successor_v1001.py": {
       "sha256": "f89958c9a206e04bf486421226c3bcfc6420b391e25490c9cab6d811ac9176d6",
       "bytes": 11025
+    },
+    "execution/tests/test_drive_repository_cutover.py": {
+      "sha256": "c06feb0f79650f8427c874a0f4b4f07a7792e40431f1da6d3c513780f2fd4840",
+      "bytes": 8267
+    },
+    "execution/tests/test_drive_strict_cutover_20261223.py": {
+      "sha256": "2b1b032f0e9846a34c9ac016eddd43e975ccfba908cda4acdfd3244f6296bd84",
+      "bytes": 4724
+    },
+    "execution/tests/test_drive_supplementary_budget.py": {
+      "sha256": "18b905d6c95c1e6b5c4c0a637a3c6282b95e6e6bff06086ee204dd6fca16f2b7",
+      "bytes": 1598
     },
     "execution/tests/test_event_category_copy_20261206.py": {
       "sha256": "31e02a8dbcbd84b9d3cc6f3ea48c8bff746717e12993cdbd5d647cd6e0bd6f83",
@@ -4251,6 +4267,10 @@
       "sha256": "99745b327a7ef6f17872a5b6c7b7b4f5c8c044f0ac1b218f9e482cd8c6e3a4f4",
       "bytes": 4981
     },
+    "execution/tests/test_tablet_diagnostic_cutover_20261223.py": {
+      "sha256": "8af549e7272557af3e7f00bf616b259aecc6e456555cb213f98141a725528ec9",
+      "bytes": 1682
+    },
     "execution/tests/test_tablet_diagnostic_summary.py": {
       "sha256": "d998d2f1f96eb08cc7b50ec9dc329f8ce35dd4500d4d6bd7f7bcffc41b2a6903",
       "bytes": 3367
@@ -4394,6 +4414,10 @@
     "execution/tests/test_tablet_recovery_gate_regression.py": {
       "sha256": "c24e35619f130ee6a14833a566326c5b204cf1bf580cefadc43a9bb48b93b89a",
       "bytes": 2948
+    },
+    "execution/tests/test_tablet_repo_cutover_20261223.py": {
+      "sha256": "666d7d41dd210531bcec476313db4ca12b8b7df1669dd4dc368dd05f628f7a5b",
+      "bytes": 11481
     },
     "execution/tests/test_tablet_runtime_handoff.py": {
       "sha256": "f82c17ce0b6e7c9111e04e67b1926cf95895b926ec26cb16bbc3f1751309668e",
@@ -5348,8 +5372,8 @@
       "bytes": 29553
     },
     "scripts/TCG_TABLET_AUTO_DELIVERY_CHECK.sh": {
-      "sha256": "0cb615ad7d3368ee19a6e107fee03a05a52ec0b85016420d1cda6ebbb5511476",
-      "bytes": 5859
+      "sha256": "5e3918f9fa0b8c6313793caad9a80be954452bc77bfb3b71730fffb002cfce14",
+      "bytes": 5895
     },
     "scripts/candidate_check_runs.sh": {
       "sha256": "0fbae2213ab2b563f6f9eac76ebfef46a4a1c9971e3633e38d8814aec77f8487",
@@ -5580,32 +5604,32 @@
       "bytes": 333
     },
     "tablet_collection_publish.py": {
-      "sha256": "493681c58dfb9dc34085ff597cf1b9c89946c7dbc6b286c99dfb21c995a6ad0a",
-      "bytes": 7744
+      "sha256": "87de4e930d8195b0f0e33aec5fcd6bf4cb799a3faa33796d70e8f7e166c07a1b",
+      "bytes": 7735
     },
     "tablet_collection_publish_contextual.py": {
       "sha256": "e63750c7cf7fee9c687d969be72d04e90a3a70dff1bc03a9c4ac0ec028a158d2",
       "bytes": 1038
     },
     "tablet_gdrive_publish.py": {
-      "sha256": "a299d0bda6c5b8541c34414f632b4fb8eaa514a140f9d47cdfb14dcf504fb45e",
-      "bytes": 20048
+      "sha256": "84149e83d2c69933a2c1213ce97853c38e7a76d348cd7b5014e349ebb8244cda",
+      "bytes": 23090
     },
     "tablet_gdrive_sync.py": {
-      "sha256": "6e73f65fcf0d0b61ceb53c39e7f37c3ab60057f75179d07660111ab067305428",
-      "bytes": 23124
+      "sha256": "d2155a26e7ba32adb43ca7c4fa17368fb3c1d40aa10a2aaff6f447458323ff2f",
+      "bytes": 24149
     },
     "tablet_gdrive_sync_hardening.py": {
-      "sha256": "089f6921c5816158ebc89b3778c2c52f517a766b675b6cd593f13883761f07f8",
-      "bytes": 10098
+      "sha256": "7609c267fb4839e8c181c7744937e0f080deb5a372bc145e428f4dcb6dfd45a8",
+      "bytes": 12650
     },
     "tablet_gdrive_sync_hardening_contextual.py": {
       "sha256": "b7252af7f52acac3ba3d1ed6340b91409a3cb297a17302835e9d70b723f8c20e",
       "bytes": 2059
     },
     "tablet_gdrive_sync_perf_v262.py": {
-      "sha256": "87895d385d41623beb12801fdd5c1f3244afc6b69c6bd5745d6d1e6cadbc0c61",
-      "bytes": 17900
+      "sha256": "256d396ce5972a93c133a91d6d98f6b9251c8d8fb609536ae3d5078a57ffcc2a",
+      "bytes": 18275
     },
     "tablet_image_auto_v2.js": {
       "sha256": "ad6fe6317fa6da5da5b5afa26302c7dc8dfa573178dde0e31cde9f56e7961628",
@@ -5628,12 +5652,12 @@
       "bytes": 9634
     },
     "tablet_runtime_probe.py": {
-      "sha256": "62d8dbe1aa87949658faa522e90e1606b7b5bc4936e69ae0f4857d90676b7fba",
-      "bytes": 12136
+      "sha256": "86cd0f86e32da02ce89070e18d74d6a8d0da73b1390003ddb8373143073decd6",
+      "bytes": 12806
     },
     "tablet_runtime_qa.py": {
-      "sha256": "0dffa9ffcb3c55dae3bc60f49860c60472daac81a03c4533bd276ca5e5ffc724",
-      "bytes": 3743
+      "sha256": "fe801c55e7e191fae8df4a68378f8c14e2d9afc70c805b65a29cf00672d0db3d",
+      "bytes": 3725
     },
     "tcg_card_detail_v566.js": {
       "sha256": "60c7621b6f0071fda09f348d4e8e4d69da2e5b3ab62be4285e9b1991b01e8093",
@@ -8038,10 +8062,6 @@
     "학습자료_백업.bat": {
       "sha256": "ede8c9bf5a23df86776c5d9b518c8031f9695bd69085259a18c7e5ed994a34e1",
       "bytes": 396
-    },
-    "execution/tests/test_drive_supplementary_budget.py": {
-      "sha256": "18b905d6c95c1e6b5c4c0a637a3c6282b95e6e6bff06086ee204dd6fca16f2b7",
-      "bytes": 1598
     }
   },
   "mutable_json": {},

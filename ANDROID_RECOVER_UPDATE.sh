@@ -1,15 +1,29 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -eu
 
-OFFICIAL_REPO='wlghks24/-tcg-grader'
-OFFICIAL_HTTPS='https://github.com/wlghks24/-tcg-grader.git'
+OFFICIAL_REPO='skdms24/TCG'
+OFFICIAL_HTTPS='https://github.com/skdms24/TCG.git'
 
 is_official_origin() {
   case "${1:-}" in
-    https://github.com/wlghks24/-tcg-grader|https://github.com/wlghks24/-tcg-grader.git|https://github.com/wlghks24/-tcg-grader/|https://github.com/wlghks24/-tcg-grader.git/|git@github.com:wlghks24/-tcg-grader|git@github.com:wlghks24/-tcg-grader.git|ssh://git@github.com/wlghks24/-tcg-grader|ssh://git@github.com/wlghks24/-tcg-grader.git)
+    https://github.com/skdms24/TCG|https://github.com/skdms24/TCG.git|https://github.com/skdms24/TCG/|https://github.com/skdms24/TCG.git/|git@github.com:skdms24/TCG|git@github.com:skdms24/TCG.git|ssh://git@github.com/skdms24/TCG|ssh://git@github.com/skdms24/TCG.git)
       return 0 ;;
     *) return 1 ;;
   esac
+}
+
+canonical_origin_config() {
+  # Require exactly one literal origin, and reject Git URL rewriting before a
+  # canonical fetch can write refs/remotes/origin/main.
+  local raw resolved literal
+  # Sentinel preserves trailing blank rows that shell substitution would strip.
+  raw="$(git config --get-all remote.origin.url 2>/dev/null && printf .)" || return 1
+  resolved="$(git remote get-url --all origin 2>/dev/null && printf .)" || return 1
+  literal="$(git ls-remote --get-url "$OFFICIAL_HTTPS" 2>/dev/null && printf .)" || return 1
+  raw="${raw%$'\n.'}"
+  resolved="${resolved%$'\n.'}"
+  literal="${literal%$'\n.'}"
+  is_official_origin "$raw" && [ "$raw" = "$resolved" ] && [ "$literal" = "$OFFICIAL_HTTPS" ]
 }
 
 if ! command -v git >/dev/null 2>&1; then
@@ -28,9 +42,8 @@ cd "$repo"
 # `origin` was altered to another repository. The actual fetch also uses the
 # fixed canonical HTTPS URL rather than trusting `.git/config` for code source.
 origin_url="$(git remote get-url origin 2>/dev/null || true)"
-if ! is_official_origin "$origin_url"; then
+if ! canonical_origin_config; then
   echo "[안전] origin 원격 저장소가 공식 TCG 저장소($OFFICIAL_REPO)가 아닙니다."
-  echo "       현재 origin: ${origin_url:-없음}"
   echo "       복구 스크립트 실행을 중단했습니다."
   exit 12
 fi

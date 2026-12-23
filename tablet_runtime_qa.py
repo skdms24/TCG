@@ -53,8 +53,8 @@ RUNTIME_MARKERS = (
 )
 
 UPDATER_MARKERS = (
-    'OFFICIAL_REPO="wlghks24/-tcg-grader"',
-    'OFFICIAL_HTTPS="https://github.com/wlghks24/-tcg-grader.git"',
+    'OFFICIAL_REPO="skdms24/TCG"',
+    'OFFICIAL_HTTPS="https://github.com/skdms24/TCG.git"',
     'git fetch "$OFFICIAL_HTTPS" refs/heads/main:refs/remotes/origin/main',
     "git merge --ff-only --no-overwrite-ignore origin/main",
     'git merge --ff-only --no-overwrite-ignore "$TARGET_MAIN_SHA"',
