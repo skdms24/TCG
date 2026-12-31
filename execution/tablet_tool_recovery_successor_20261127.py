@@ -186,3 +186,27 @@ def reviewed_tool_descendants(paths, pins, *, repo, reader, current):
         assert current(name) == reader('show', 'HEAD:' + name), 'uncommitted historical UI descendant'
         assert validate_tablet_tool_recovery(name, pins[name]['sha256'], repo=repo)
     return candidates
+
+
+def validate_scheduler_cutover(source):
+    """Prove the exact repository migration for seven historical scheduler readers."""
+    name = 'TABLET_SCHEDULED_UPDATE.sh'
+    assert source in ('cbf53671310d0181e2aa35667fe9d51ff2d33781',
+                      'd31254c5ee1f82dcd14727bb94a6b1b53074ac00',
+                      'f52be0e193c161f6e9d8fa44da27a23b85eff8b0',
+                      '4a1baf4fc3b52b1a81829b02070a58452854b33e',
+                      '3aacfbeef3436837ac47b80f9785cd3898e3d67d',
+                      '3345fb845217d2d331b4feb80180c6a1ac9dfc12',
+                      'ebe077c18aee08b8466f4cd7f2b41216f3b3d813')
+    parent = '854f5fd7c1799d38e96b308c377cd6dc5fd7925c'
+    cutover = 'f94ca5a24cecf2127d78f0ca934b3435261faea7'
+    old = dict(blob='2b30b108928fb41436182e20fadbb262aaae2135', bytes=21353,
+               sha256='b6bd75a65089cf8e34a168eadcd4d05da1591d24301171da2204ea4f987e26c6')
+    new = dict(blob='215544c1862a1d93b9ca7a5642d5307b35377d2b', bytes=22781,
+               sha256='17ec1af625da3ec1be1926341a0c3a196c3ca38c6ae898a8530d978db74bae63')
+    git('merge-base', '--is-ancestor', source, parent)
+    git('merge-base', '--is-ancestor', cutover, 'HEAD')
+    assert git('rev-list', '--parents', '-n1', cutover).decode().split() == [cutover, parent]
+    assert pinned(source, name, old) == pinned(parent, name, old)
+    assert pinned(cutover, name, new) == pinned('HEAD', name, new) == live_bytes(name)
+    return old['sha256']

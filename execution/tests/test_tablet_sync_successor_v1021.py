@@ -122,6 +122,10 @@ def validate_v1021_sync():
         name = "verify_browser_runtime.js"
         assert validate_browser_ci_repair(ROOT, name, git("show", CANDIDATE + ":" + name))
         newer = [path for path in newer if path != name]
+    if "TABLET_SCHEDULED_UPDATE.sh" in newer:
+        from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
+        validate_scheduler_cutover(CANDIDATE)
+        newer.remove("TABLET_SCHEDULED_UPDATE.sh")
     assert newer == [], "unreviewed newer watched change"
     for sha in (BASE, CANDIDATE):
         git("merge-base", "--is-ancestor", sha, "HEAD")

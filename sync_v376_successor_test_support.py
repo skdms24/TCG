@@ -4823,7 +4823,10 @@ def assert_v656_successor(testcase):
         testcase.assertEqual(rows[name],(proof['baseline_sha256'][name],digest),name)
         current=ROOT/name
         testcase.assertFalse(current.is_symlink(),name)
-        if name in V661_PROOF['reviewed_sha256'] and V661_PROOF['baseline_sha256'][name]==digest:
+        if name == 'TABLET_SCHEDULED_UPDATE.sh':
+            from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
+            testcase.assertEqual(digest, validate_scheduler_cutover(candidate))
+        elif name in V661_PROOF['reviewed_sha256'] and V661_PROOF['baseline_sha256'][name]==digest:
             testcase.assertEqual(V661_PROOF['baseline_sha256'][name],digest,name)
         elif name in V657_PROOF['reviewed_sha256'] and V657_PROOF['baseline_sha256'][name]==digest:
             testcase.assertEqual(V657_PROOF['baseline_sha256'][name],digest,name)
@@ -4916,6 +4919,14 @@ def assert_v657_successor(testcase):
 
 def preserve_reviewed_v657_scope(visible,source,head='HEAD'):
     visible=preserve_reviewed_v661_scope(visible,source,head)
+    if head == 'HEAD' and source == V657_PROOF['candidate_commit'] and 'TABLET_SCHEDULED_UPDATE.sh' in visible:
+        from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
+        try:
+            validate_scheduler_cutover(source)
+        except (AssertionError, OSError, ValueError, subprocess.SubprocessError):
+            return visible
+        visible = list(visible)
+        visible.remove('TABLET_SCHEDULED_UPDATE.sh')
     # Accept only exact, uncached V1021-reviewed browser bytes in older V657 watches.
     visible=preserve_reviewed_v1021_browser_scope(visible,source,head)
     """Hide only exact new reviewed bytes, never an earlier or divergent edit."""

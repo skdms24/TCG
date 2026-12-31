@@ -94,6 +94,10 @@ def validate_v1034_sync():
     delegated |= reviewed_promo_date_paths(post, source=CANDIDATE, reader=git, current=current_bytes)
     from execution.feature_fix_successor_20261205 import reviewed_fix_paths
     delegated |= set(reviewed_fix_paths(post, source=CANDIDATE, reader=git))
+    if 'TABLET_SCHEDULED_UPDATE.sh' in post:
+        from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
+        validate_scheduler_cutover(CANDIDATE)
+        delegated.add('TABLET_SCHEDULED_UPDATE.sh')
     remaining = [name for name in post if name not in delegated]
     assert remaining in ([], [NAME]), 'new watched changes require a successor'
     assert candidate['reviewed_sha256'] == {name: pin['sha256'] for name, pin in PINS.items()}
