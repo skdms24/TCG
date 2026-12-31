@@ -28,6 +28,12 @@ class _Response:
 
 
 class TabletGDriveSyncPerfV262Tests(unittest.TestCase):
+    def test_legacy_root_stops_before_remote_operation(self):
+        with mock.patch.object(perf.core, "run") as run:
+            with self.assertRaisesRegex(ValueError, "Drive root is not the new repository generation"):
+                perf.bounded_list_manifests("gdrive", "TCG_Grader_Sync")
+            run.assert_not_called()
+
     def test_manifest_discovery_is_bounded_to_fresh_remote_window(self):
         remote_output = "\n".join([
             "manifest_20260920T000000Z_run00002.json",
@@ -36,7 +42,7 @@ class TabletGDriveSyncPerfV262Tests(unittest.TestCase):
             "manifest_20260920T000000Z_run00002.json",
         ])
         with mock.patch.object(perf.core, "run", return_value=remote_output) as run:
-            names = perf.bounded_list_manifests("gdrive", "TCG_Grader_Sync")
+            names = perf.bounded_list_manifests("gdrive", "TCG_Grader_Sync/skdms24-TCG")
         self.assertEqual(names, [
             "manifest_20260919T000000Z_run00001.json",
             "manifest_20260920T000000Z_run00002.json",
@@ -90,11 +96,11 @@ class TabletGDriveSyncPerfV262Tests(unittest.TestCase):
             receipts = state / "receipts"
             receipts.mkdir(parents=True)
             receipt = receipts / "TABLET_SYNC_RECEIPT_run00001.json"
-            receipt.write_text("{}", encoding="utf-8")
+            receipt.write_text(json.dumps({"repository": "skdms24/TCG"}), encoding="utf-8")
             error = subprocess.CalledProcessError(1, ["rclone", "copyto"])
             with mock.patch.object(perf.core, "rclone_upload", side_effect=error):
                 with self.assertRaises(subprocess.CalledProcessError):
-                    perf.strict_flush_pending_receipts("gdrive", "TCG_Grader_Sync", state)
+                    perf.strict_flush_pending_receipts("gdrive", "TCG_Grader_Sync/skdms24-TCG", state)
             self.assertFalse(receipt.with_suffix(receipt.suffix + ".sent").exists())
 
     def test_success_completion_is_written_only_after_receipt_upload(self):
@@ -108,7 +114,7 @@ class TabletGDriveSyncPerfV262Tests(unittest.TestCase):
             with mock.patch.object(perf.core, "rclone_upload", side_effect=error):
                 with self.assertRaises(subprocess.CalledProcessError):
                     perf._finalize_success_delivery(
-                        "gdrive", "TCG_Grader_Sync", completed,
+                        "gdrive", "TCG_Grader_Sync/skdms24-TCG", completed,
                         "manifest_20260930T000000Z_run00001.json", receipt,
                     )
             self.assertFalse(completed.exists())
@@ -116,7 +122,7 @@ class TabletGDriveSyncPerfV262Tests(unittest.TestCase):
 
             with mock.patch.object(perf.core, "rclone_upload", return_value=None):
                 perf._finalize_success_delivery(
-                    "gdrive", "TCG_Grader_Sync", completed,
+                    "gdrive", "TCG_Grader_Sync/skdms24-TCG", completed,
                     "manifest_20260930T000000Z_run00001.json", receipt,
                 )
             self.assertTrue(receipt.with_suffix(receipt.suffix + ".sent").is_file())

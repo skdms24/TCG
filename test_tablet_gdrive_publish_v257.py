@@ -35,6 +35,12 @@ class TabletGDrivePublishV257Tests(unittest.TestCase):
             run_gates=False,
         )
 
+    def test_legacy_root_stops_before_remote_operation(self):
+        with mock.patch.object(publish, "run") as run:
+            with self.assertRaisesRegex(ValueError, "Drive root is not the new repository generation"):
+                publish.prune_remote_drive("gdrive", "TCG_Grader_Sync")
+            run.assert_not_called()
+
     def test_build_is_receiver_compatible_and_exactly_17_jsons(self):
         bundle, manifest_path, manifest = self.build()
         loaded = sync.load_manifest(manifest_path)
@@ -220,7 +226,7 @@ class TabletGDrivePublishV257Tests(unittest.TestCase):
 
         with mock.patch.object(publish, "run", side_effect=fake_run), \
              mock.patch.object(publish, "REMOTE_RECEIPT_MIN_KEEP", 1):
-            result = publish.prune_remote_drive("gdrive", "TCG_Grader_Sync", now=now)
+            result = publish.prune_remote_drive("gdrive", "TCG_Grader_Sync/skdms24-TCG", now=now)
 
         old_key = "20260801T000000Z_gpt-20260801T000000Z-run04"
         self.assertTrue(any(old_key in path and path.endswith(".json") for path in deleted))
@@ -269,7 +275,7 @@ class TabletGDrivePublishV257Tests(unittest.TestCase):
         with mock.patch.object(publish, "run", side_effect=fake_run), \
              mock.patch.object(publish, "REMOTE_PACKAGE_MIN_KEEP", 0), \
              mock.patch.object(publish, "REMOTE_PACKAGE_MAX_KEEP", 2):
-            publish.prune_remote_drive("gdrive", "TCG_Grader_Sync", now=now)
+            publish.prune_remote_drive("gdrive", "TCG_Grader_Sync/skdms24-TCG", now=now)
 
         self.assertFalse(any(complete[0][1] in path for path in deleted))
         self.assertFalse(any(complete[1][1] in path for path in deleted))
@@ -303,7 +309,7 @@ class TabletGDrivePublishV257Tests(unittest.TestCase):
              mock.patch.object(publish, "REMOTE_PACKAGE_MIN_KEEP", 0), \
              mock.patch.object(publish, "REMOTE_PACKAGE_MAX_KEEP", 1):
             publish.prune_remote_drive(
-                "gdrive", "TCG_Grader_Sync", now=now, protected_keys={protected}
+                "gdrive", "TCG_Grader_Sync/skdms24-TCG", now=now, protected_keys={protected}
             )
 
         self.assertFalse(any(protected[1] in path for path in deleted))
@@ -330,7 +336,7 @@ class TabletGDrivePublishV257Tests(unittest.TestCase):
 
         with mock.patch.object(publish, "run", side_effect=fake_run), \
              mock.patch.object(publish, "REMOTE_PACKAGE_MIN_KEEP", 0):
-            publish.prune_remote_drive("gdrive", "TCG_Grader_Sync", now=now)
+            publish.prune_remote_drive("gdrive", "TCG_Grader_Sync/skdms24-TCG", now=now)
 
         self.assertEqual(2, len(deleted))
         self.assertTrue(deleted[0].endswith(".json"))
@@ -340,11 +346,11 @@ class TabletGDrivePublishV257Tests(unittest.TestCase):
         with mock.patch.object(publish, "run") as run:
             with self.assertRaises(ValueError):
                 publish._delete_remote_retention_file(
-                    "gdrive", "TCG_Grader_Sync", "to_tablet", "family_photo.jpg"
+                    "gdrive", "TCG_Grader_Sync/skdms24-TCG", "to_tablet", "family_photo.jpg"
                 )
             with self.assertRaises(ValueError):
                 publish._delete_remote_retention_file(
-                    "gdrive", "TCG_Grader_Sync", "personal",
+                    "gdrive", "TCG_Grader_Sync/skdms24-TCG", "personal",
                     "manifest_20260927T000000Z_gpt-20260927T000000Z-run00.json",
                 )
         run.assert_not_called()

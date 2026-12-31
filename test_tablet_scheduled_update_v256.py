@@ -35,7 +35,15 @@ class TabletScheduledUpdateV256Tests(unittest.TestCase):
 
     def test_schedule_uses_canonical_main_and_update_only_path(self):
         canonical = 'git fetch "$OFFICIAL_HTTPS" refs/heads/main:refs/remotes/origin/main'
-        self.assertIn('OFFICIAL_HTTPS="https://github.com/wlghks24/-tcg-grader.git"', self.script)
+        for source in (self.script, self.updater, self.recover):
+            assignments = [line.strip() for line in source.splitlines()
+                           if line.strip().startswith('OFFICIAL_HTTPS=')]
+            self.assertEqual(len(assignments), 1)
+            self.assertIn(assignments[0], (
+                'OFFICIAL_HTTPS="https://github.com/skdms24/TCG.git"',
+                "OFFICIAL_HTTPS='https://github.com/skdms24/TCG.git'",
+            ))
+            self.assertNotIn('wlghks24/-tcg-grader', source)
         self.assertIn(canonical, self.script)
         self.assertIn(canonical, self.updater)
         self.assertIn(canonical, self.recover)
