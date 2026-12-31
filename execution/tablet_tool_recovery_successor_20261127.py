@@ -138,14 +138,31 @@ def validate_tablet_tool_recovery(name, prior_digest, *, repo=None):
     git('merge-base', '--is-ancestor', e['candidate_commit'], 'HEAD')
     # Historical acceptance and mutable/live acceptance are deliberately separate.
     # The common Git reader can reuse immutable objects; each call rereads files.
+    live_pins = dict(e['files'])
+    workflow = '.github/workflows/gpt-tcg-drive-package.yml'
+    parent = '854f5fd7c1799d38e96b308c377cd6dc5fd7925c'
+    cutover = 'f94ca5a24cecf2127d78f0ca934b3435261faea7'
+    git('merge-base', '--is-ancestor', e['candidate_commit'], parent)
+    git('merge-base', '--is-ancestor', cutover, 'HEAD')
+    assert git('rev-list', '--parents', '-n1', cutover).decode().split() == [cutover, parent]
+    before = pinned(parent, workflow, e['files'][workflow])
+    assert before == reviewed[workflow]
+    marker = b'  package:\n    runs-on: ubuntu-24.04\n'
+    assert before.count(marker) == 1
+    guarded = before.replace(marker, b"  package:\n    if: github.repository == 'skdms24/TCG'\n    runs-on: ubuntu-24.04\n")
+    live_pins[workflow] = {
+        'blob': '3fa8e09381c566ee1f39b154b218aa070638c0c9', 'bytes': 12590,
+        'sha256': 'c0fbea2e13c011ede3886425f7610e5802a17a01c68f285ed12962de04fe8f52'}
+    assert pinned(cutover, workflow, live_pins[workflow]) == guarded
     for path in e['live_paths']:
-        assert live_bytes(path) == reviewed[path], 'unreviewed live bytes: ' + path
-        assert pinned('HEAD', path, e['files'][path]) == reviewed[path], path
+        expected = guarded if path == workflow else reviewed[path]
+        assert live_bytes(path) == expected, 'unreviewed live bytes: ' + path
+        assert pinned('HEAD', path, live_pins[path]) == expected, path
     manifest_raw = live_bytes('integrity_manifest.json')
     assert git('show', 'HEAD:integrity_manifest.json') == manifest_raw, 'uncommitted manifest'
     manifest = json.loads(manifest_raw)['files']
     for path in e['live_paths']:
-        row = e['files'][path]
+        row = live_pins[path]
         assert manifest[path] == {'sha256': row['sha256'], 'bytes': row['bytes']}, path
     # The repository manifest policy covers source, not these proof JSONs.
     # The proof remains bound above to its exact expected content and HEAD.

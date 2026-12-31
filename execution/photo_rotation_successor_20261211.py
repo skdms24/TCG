@@ -147,6 +147,24 @@ BEFORE_SUPERVISOR = frozenset((
 ))
 
 
+def _diagnostic_cutover(candidate, name, original):
+    """Bind only the reviewed repository migration, preserving the original proof."""
+    parent = '854f5fd7c1799d38e96b308c377cd6dc5fd7925c'
+    revision = 'f94ca5a24cecf2127d78f0ca934b3435261faea7'
+    tree = '2d974cfa128ee0ce37ce3a1890464be3deee628f'
+    assert name == 'execution/tablet_diagnostic_summary.py'
+    git('merge-base', '--is-ancestor', candidate, parent)
+    git('merge-base', '--is-ancestor', revision, 'HEAD')
+    assert git('rev-list', '--parents', '-n1', revision).decode().split() == [revision, parent]
+    assert git('rev-parse', revision + '^{tree}').decode().strip() == tree
+    assert regular(parent, name) == original
+    assert manifest(regular(parent, MANIFEST))['files'][name] == pin(original)
+    updated = regular(revision, name)
+    assert pin(updated) == {'bytes': 6890, 'sha256': 'bfa408a12a39d66f334ca1c1e13237dd72eeea145ab0b2c9949e2dc6ce952ddd'}
+    assert manifest(regular(revision, MANIFEST))['files'][name] == pin(updated)
+    return updated
+
+
 @head_validation_request(share_objects=True)
 @live_request
 def validate_diagnostics(source):
@@ -166,8 +184,10 @@ def validate_diagnostics(source):
     entries = manifest(current)['files']
     for name in DIAGNOSTICS:
         data = regular(candidate,name)
+        expected['files'][name] = pin(data)
+        if name == 'execution/tablet_diagnostic_summary.py':
+            data = _diagnostic_cutover(candidate, name, data)
         assert regular('HEAD',name) == live(name) == data, name
         assert entries[name] == pin(data)
-        expected['files'][name] = pin(data)
     assert expected == manifest(regular(candidate,MANIFEST))
     return True
