@@ -86,6 +86,10 @@ def validate_v1014_sync():
         event_path = "update_promo_events.py"
         assert validate_events_collection_successor(event_path, events_proof["baseline"][event_path]["sha256"])
         later = [path for path in later if path != event_path]
+    if "TABLET_SCHEDULED_UPDATE.sh" in later:
+        from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
+        validate_scheduler_cutover(CANDIDATE)
+        later.remove("TABLET_SCHEDULED_UPDATE.sh")
     if later:
         assert later == ["index.html", "verify_browser_runtime.js"], "unreviewed post-V1014 source"
         from execution.workspace_review_successor_v1018 import validate_workspace_review_v1018
@@ -114,6 +118,20 @@ def validate_v1014_sync():
 
 
 class SyncV1014Tests(unittest.TestCase):
+    def test_unreviewed_scheduler_cannot_clear_legacy_checks(self):
+        from unittest.mock import patch
+        import sync_v376_successor_test_support as sync
+        from execution import tablet_tool_recovery_successor_20261127 as proof
+        paths = ["TABLET_SCHEDULED_UPDATE.sh", "unknown.py"]
+        source = sync.V658_PROOF["candidate_commit"]
+        scope = sync.preserve_reviewed_v658_scope
+        self.assertEqual(scope(paths, source), ["unknown.py"])
+        self.assertEqual(scope(paths, source, "HEAD~1"), paths)
+        with patch.object(proof, "live_bytes", return_value=b"modified"):
+            self.assertEqual(scope(paths, source), paths)
+            with self.assertRaises(AssertionError):
+                proof.validate_scheduler_cutover(CANDIDATE)
+
     def test_exact_successor_and_immutable_prior_policy(self):
         self.assertEqual(sorted(PINS), validate_v1014_sync())
 

@@ -1043,6 +1043,10 @@ def preserve_reviewed_v525_grade_scope(
     visible: list[str], source: str, head: str = "HEAD", *, prior_head: str | None = None
 ) -> list[str]:
     """Keep exact reviewed V525/V545/V620 successors separate from historic edits."""
+    # Direct comparisons do not pass through _watched_paths. Never reclassify
+    # a caller's explicit intermediate boundary as a migration to HEAD.
+    if prior_head is None and source in _DIRECT_DRIVE_SOURCES:
+        visible = _drive_cutover_scope(visible, source, head)
     visible=preserve_reviewed_v661_scope(visible,source,head)
     visible=preserve_reviewed_v653_scope(visible,source,head)
     # Legacy V369-V384 local watchers call this public helper directly rather
@@ -1776,14 +1780,27 @@ def preserve_reviewed_v488_package_scope(visible, source, head="HEAD"):
     return visible
 
 
-@head_validation_request(share_objects=True)
+_DIRECT_DRIVE_SOURCES = (
+    "0631210ccff73c41f983a40d3629f5d2f2a503a2",  # V369
+    "c144c08bc38fa36deb49c3b2dc3d1de28e5e5dee",  # V370
+    "ae1262997cf6a60e9aba5d6be25559605787ed85",  # V371
+    "d77ec75aeb00e0c2394d0e8d3cf3259b9622c56b",  # V372
+    "5364126c153b3f13704fbe07f0a56ad1c323f413",  # V373
+    "af47dc6e95735be99800669f57610069865efca6",  # V374
+    V377_CANDIDATE, V378_CANDIDATE, V379_CANDIDATE, V380_CANDIDATE,
+    V381_CANDIDATE, V382_CANDIDATE, V383_CANDIDATE, V384_CANDIDATE,
+)
+
+
 def _drive_cutover_scope(visible, source, head):
     """Attribute only reviewed migration bytes in the direct historical comparisons."""
     if head != "HEAD":
         return visible
     if source == V440_CANDIDATE:
         paths = {"VERIFY_TABLET_FINAL.sh"}
-    elif source in (V426_CANDIDATE, V427_CANDIDATE, V428_CANDIDATE, V431_CANDIDATE, V432_CANDIDATE):
+    elif source in _DIRECT_DRIVE_SOURCES or source in (
+        V426_CANDIDATE, V427_CANDIDATE, V428_CANDIDATE, V431_CANDIDATE, V432_CANDIDATE,
+    ):
         paths = {
             "TABLET_GDRIVE_SYNC_CONTRACT.json", "TABLET_GDRIVE_SYNC_INSTALL.sh",
             "tablet_collection_publish.py", "tablet_gdrive_publish.py", "tablet_gdrive_sync.py",
@@ -1833,6 +1850,7 @@ def _drive_cutover_scope(visible, source, head):
         return visible
 
 
+@head_validation_request(share_objects=True)
 def _watched_paths(contract, source, head="HEAD"):
     watch = contract["freshness_watch"]
     exact = set(watch["exact_paths"])
@@ -4979,14 +4997,6 @@ def assert_v657_successor(testcase):
 
 def preserve_reviewed_v657_scope(visible,source,head='HEAD'):
     visible=preserve_reviewed_v661_scope(visible,source,head)
-    if head == 'HEAD' and source == V657_PROOF['candidate_commit'] and 'TABLET_SCHEDULED_UPDATE.sh' in visible:
-        from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
-        try:
-            validate_scheduler_cutover(source)
-        except (AssertionError, OSError, ValueError, subprocess.SubprocessError):
-            return visible
-        visible = list(visible)
-        visible.remove('TABLET_SCHEDULED_UPDATE.sh')
     # Accept only exact, uncached V1021-reviewed browser bytes in older V657 watches.
     visible=preserve_reviewed_v1021_browser_scope(visible,source,head)
     """Hide only exact new reviewed bytes, never an earlier or divergent edit."""
@@ -5046,6 +5056,14 @@ def _preserve_image_rotation(visible, source, paths):
 
 
 def preserve_reviewed_v658_scope(visible,source,head='HEAD'):
+    if head == 'HEAD' and source in (V657_PROOF['candidate_commit'], V658_PROOF['candidate_commit']) and 'TABLET_SCHEDULED_UPDATE.sh' in visible:
+        from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
+        try:
+            validate_scheduler_cutover(source)
+        except (AssertionError, OSError, ValueError, subprocess.SubprocessError):
+            return visible
+        visible = list(visible)
+        visible.remove('TABLET_SCHEDULED_UPDATE.sh')
     if head == 'HEAD' and source and source in (
             V653_PROOF.get('candidate_commit'), V654_PROOF.get('candidate_commit'),
             V655_PROOF.get('candidate_commit'), V656_PROOF.get('candidate_commit'),
