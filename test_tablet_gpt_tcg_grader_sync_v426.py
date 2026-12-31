@@ -29,6 +29,20 @@ def digest(value):
 
 
 class TabletGptTcgGraderSyncV426Tests(unittest.TestCase):
+    def test_drive_cutover_preserves_unknown_history_and_live_drift(self):
+        from unittest.mock import patch
+        from pathlib import Path
+        import sync_v376_successor_test_support as sync
+        scope = sync._drive_cutover_scope
+        names = ["tablet_gdrive_sync.py", "tablet_runtime_qa.py", "unreviewed.py"]
+        for source in (sync.V426_CANDIDATE, sync.V427_CANDIDATE, sync.V428_CANDIDATE,
+                       sync.V431_CANDIDATE, sync.V432_CANDIDATE):
+            self.assertEqual(scope(names, source, "HEAD"), ["unreviewed.py"])
+            self.assertEqual(scope(names, source, "HEAD~1"), names)
+        self.assertEqual(scope(names, "0" * 40, "HEAD"), names)
+        with patch.object(Path, "read_bytes", return_value=b"modified"):
+            self.assertEqual(scope(names, sync.V426_CANDIDATE, "HEAD"), names)
+
     def test_generation_binding_digest_counts_and_lineage(self):
         contract, delta, receipt = load(CONTRACT), load(DELTA), load(RECEIPT)
         self.assertEqual("TCG_CROSSCHECK/TABLET_GPT_TCG_GRADER_SYNC_CONTRACT_V425.json", contract["prior_contract"])

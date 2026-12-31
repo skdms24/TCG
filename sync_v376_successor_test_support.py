@@ -1777,6 +1777,62 @@ def preserve_reviewed_v488_package_scope(visible, source, head="HEAD"):
 
 
 @head_validation_request(share_objects=True)
+def _drive_cutover_scope(visible, source, head):
+    """Attribute only reviewed migration bytes in the direct historical comparisons."""
+    if head != "HEAD":
+        return visible
+    if source == V440_CANDIDATE:
+        paths = {"VERIFY_TABLET_FINAL.sh"}
+    elif source in (V426_CANDIDATE, V427_CANDIDATE, V428_CANDIDATE, V431_CANDIDATE, V432_CANDIDATE):
+        paths = {
+            "TABLET_GDRIVE_SYNC_CONTRACT.json", "TABLET_GDRIVE_SYNC_INSTALL.sh",
+            "tablet_collection_publish.py", "tablet_gdrive_publish.py", "tablet_gdrive_sync.py",
+            "tablet_gdrive_sync_hardening.py", "tablet_gdrive_sync_perf_v262.py", "tablet_runtime_qa.py",
+        }
+    else:
+        return visible
+    targets = paths.intersection(visible)
+    if not targets or len(set(visible)) != len(visible):
+        return visible
+    parent = "854f5fd7c1799d38e96b308c377cd6dc5fd7925c"
+    migration = "f94ca5a24cecf2127d78f0ca934b3435261faea7"
+    qa_base = "4d77be70e2c1fdf93d8f319e8c59814c9aa48c9f"
+    qa_fix = "471201ea81aa80366cbe9fd4f5a8ffee7f11ec84"
+
+    def read(*args):
+        return subprocess.check_output(["git", "--no-replace-objects", *args], cwd=ROOT, timeout=30)
+
+    def entry(ref, name):
+        return read("ls-tree", "-z", ref, "--", name)
+
+    try:
+        if read("rev-list", "--parents", "-n1", migration).decode().split() != [migration, parent]:
+            return visible
+        if read("rev-parse", migration + "^{tree}").strip() != b"2d974cfa128ee0ce37ce3a1890464be3deee628f":
+            return visible
+        read("merge-base", "--is-ancestor", source, parent)
+        read("merge-base", "--is-ancestor", migration, "HEAD")
+        for name in sorted(targets):
+            if name == "tablet_runtime_qa.py":
+                read("merge-base", "--is-ancestor", source, qa_base)
+                read("merge-base", "--is-ancestor", qa_fix, parent)
+                if read("rev-list", "--parents", "-n1", qa_fix).decode().split() != [qa_fix, qa_base]:
+                    return visible
+                if entry(source, name) != entry(qa_base, name) or entry(qa_fix, name) != entry(parent, name):
+                    return visible
+            elif entry(source, name) != entry(parent, name):
+                return visible
+            row = entry(migration, name)
+            if not row.startswith(b"100644 blob ") or row != entry("HEAD", name):
+                return visible
+            path = ROOT / name
+            if path.is_symlink() or not path.is_file() or path.read_bytes() != read("show", migration + ":" + name):
+                return visible
+        return [name for name in visible if name not in targets]
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        return visible
+
+
 def _watched_paths(contract, source, head="HEAD"):
     watch = contract["freshness_watch"]
     exact = set(watch["exact_paths"])
@@ -1887,6 +1943,8 @@ def _watched_paths(contract, source, head="HEAD"):
             ).splitlines()
             if not pre_review_changes:
                 visible.remove(V521_RESTORE_PATH)
+    if effective_head == "HEAD":
+        visible = _drive_cutover_scope(visible, source, head)
     # V1005: only exact, independently reviewed main-delivery source and
     # CI workflow bytes may be delegated to the historical generations.
     # The proof checks immutable Git ancestry and uncached current file bytes;
@@ -3801,12 +3859,14 @@ def preserve_reviewed_v644_learning_scope(visible, source, head="HEAD", *, prior
         return visible
     import unittest
     try:
-        assert_v644_learning_successor(unittest.TestCase())
         boundary = prior_head if prior_head and prior_head != "HEAD" else V644_LEARNING_PROOF["base_commit"]
         earlier = _git_validation_output(
             ["git", "diff", "--name-only", f"{source}..{boundary}", "--", "main"],
             cwd=ROOT, text=True).splitlines()
-        return visible if earlier else [path for path in visible if path != "main"]
+        if earlier:
+            return visible
+        assert_v644_learning_successor(unittest.TestCase())
+        return [path for path in visible if path != "main"]
     except (AssertionError, OSError, UnicodeError, ValueError, KeyError, subprocess.SubprocessError):
         return visible
 
