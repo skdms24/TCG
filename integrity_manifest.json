@@ -3384,8 +3384,8 @@
       "bytes": 2696
     },
     "execution/installer_lock_successor.py": {
-      "sha256": "4cc260aca9d39747a6a6e6620327891097e63d403ed444efc1b9fb1b26cedaa3",
-      "bytes": 7380
+      "sha256": "f06532ef234c4f8bc79f1ef775c218911a01a3f40d20107a7703967dca6e3d18",
+      "bytes": 8273
     },
     "execution/installer_runtime_successor.py": {
       "sha256": "df6e8a6cca3ab209b766200bd3419e56dfd60aca8752991e5b7ae7447c2afbf1",
@@ -4004,8 +4004,8 @@
       "bytes": 1896
     },
     "execution/tests/test_installer_lock_successor.py": {
-      "sha256": "9123b19219d453e3c16e84e0d3a13d06bc7222417b85eeb783cbab2cb6fd9f76",
-      "bytes": 5518
+      "sha256": "77be072c28545a06b0dc4e4071bb3289811f541135b9c4dd3f17eee99710fb40",
+      "bytes": 6082
     },
     "execution/tests/test_installer_runtime_guard_20261125.py": {
       "sha256": "993c7c16149006d247e7d74a7795b2b435e3b2f8e2b59f5b603589308d368d4e",
@@ -4036,8 +4036,8 @@
       "bytes": 2311
     },
     "execution/tests/test_main_delivery_successor_v1005.py": {
-      "sha256": "973d2f04ed598db8eca2b4b937d0cbf9eb1c9204c7898ce747a7bb19bec4cae2",
-      "bytes": 4515
+      "sha256": "fcd0aed856ee34892a35f7c66a990d3fe5dcb38a9fbc363ded6d8124046789b6",
+      "bytes": 6495
     },
     "execution/tests/test_market_catalog_evidence_v547.py": {
       "sha256": "9e0b7a9dfd70f0c7394ea9690c255eabfcf2f2698147475bb292c02190e119da",
@@ -4264,8 +4264,8 @@
       "bytes": 7768
     },
     "execution/tests/test_tablet_delivery_status_v1005.py": {
-      "sha256": "99745b327a7ef6f17872a5b6c7b7b4f5c8c044f0ac1b218f9e482cd8c6e3a4f4",
-      "bytes": 4981
+      "sha256": "8a5147c1abd32c83300c19ad9d1646e90bc1de64ee923349a18ce06de5037a08",
+      "bytes": 6144
     },
     "execution/tests/test_tablet_diagnostic_cutover_20261223.py": {
       "sha256": "8af549e7272557af3e7f00bf616b259aecc6e456555cb213f98141a725528ec9",

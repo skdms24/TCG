@@ -20,11 +20,14 @@ class DeliveryTests(unittest.TestCase):
         self.state.mkdir()
         self.git = {
             "sha_full": SHA_A, "branch": "main", "origin_main": SHA_A,
-            "origin_url": "https://github.com/wlghks24/-tcg-grader.git",
+            "origin_url": "https://github.com/skdms24/TCG.git",
+            "origin_raw": "https://github.com/skdms24/TCG.git",
+            "canonical_fetch_url": "https://github.com/skdms24/TCG.git",
         }
         self.health = {"ok": True}
         self.runtime = {"ok": True, "running_build_sha": SHA_A}
-        self.write("status.env", "RESULT=UPDATED\nLOCAL_SHA=" + SHA_A +
+        self.write("status.env", "SOURCE_REPOSITORY=skdms24/TCG\n"
+                   "SOURCE_REMOTE=https://github.com/skdms24/TCG.git\nRESULT=UPDATED\nLOCAL_SHA=" + SHA_A +
                    "\nREMOTE_SHA=" + SHA_A + "\nLAST_CHECK=2026-11-11T16:00:00+0900\n")
 
     def write(self, name, value):
@@ -59,6 +62,20 @@ class DeliveryTests(unittest.TestCase):
     def test_wrong_origin_and_stale_remote_ref_rejected(self):
         self.assertEqual(self.result(git={**self.git, "origin_main": SHA_B})["code_update_status"], "MAIN_UPDATE_UNVERIFIED")
         self.assertEqual(self.result(git={**self.git, "origin_url": "https://github.com/evil/x.git"})["code_update_status"], "MAIN_UPDATE_UNVERIFIED")
+
+    def test_mixed_generation_evidence_is_rejected(self):
+        old = "https://github.com/wlghks24/-tcg-grader.git"
+        for field in ("origin_raw", "canonical_fetch_url", "origin_url"):
+            with self.subTest(field=field):
+                result = self.result(git={**self.git, field: old})
+                self.assertEqual(result["code_update_status"], "MAIN_UPDATE_UNVERIFIED")
+        legacy = dict(self.git, origin_url=old, origin_raw=old, canonical_fetch_url=old)
+        self.assertEqual(self.result(git=legacy)["code_update_status"], "MAIN_UPDATE_UNVERIFIED")
+        receipt = (self.state / "status.env").read_text()
+        for field in ("SOURCE_REPOSITORY", "SOURCE_REMOTE"):
+            with self.subTest(field=field):
+                self.write("status.env", receipt.replace(field + "=", "OLD_" + field + "="))
+                self.assertEqual(self.result()["code_update_status"], "MAIN_UPDATE_UNVERIFIED")
 
     def test_explicit_hold_remains_hold(self):
         self.write("status.env", "RESULT=FETCH_FAILED\nLOCAL_SHA=" + SHA_A +

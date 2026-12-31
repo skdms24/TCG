@@ -92,6 +92,18 @@ def verify_ignore_transition(root, lock_candidate, lock_bytes, transition):
         if path == INSTALLER and transition == IGNORE_TRANSITION:
             from execution.installer_runtime_successor import validate_runtime_successor
             validate_runtime_successor(root, candidate, expected)
+        elif path == ANDROID and transition == IGNORE_TRANSITION and blob(root, 'HEAD', path) != expected:
+            parent = '854f5fd7c1799d38e96b308c377cd6dc5fd7925c'
+            migration = 'f94ca5a24cecf2127d78f0ca934b3435261faea7'
+            ancestor(root, candidate, parent)
+            ancestor(root, migration, 'HEAD')
+            require(git(root, 'rev-list', '--parents', '-n1', migration).decode().split() == [migration, parent],
+                    'wrong Android migration parent')
+            require(blob(root, parent, path) == expected, 'wrong pre-migration Android updater')
+            migrated = blob(root, migration, path)
+            require(len(migrated) == 21055 and hashlib.sha256(migrated).hexdigest() ==
+                    'd2b6523d013ecff00370fa4a336f0286c099066e4cdb8a7753dda0e7f0e6091f', 'wrong migrated updater')
+            verify_live(root, path, migrated)
         else:
             verify_live(root, path, expected)
 
