@@ -44,6 +44,35 @@ class PreservedUpdateTests(unittest.TestCase):
         self.g('update-ref', 'refs/remotes/origin/main', self.target)
         self.g('checkout', '-b', 'main', self.base)
 
+        # The candidate branch represents the independent live main on the
+        # fixture server. Never derive it from the cached origin/main ref.
+        real_line = m.exact_git_line
+
+        def local_readback(repo, *args, **kwargs):
+            if (Path(repo) == self.repo and args[:1] == ('ls-remote',)
+                    and args[1:2] != ('--get-url',)):
+                self.assertEqual(args, ('ls-remote', '--exit-code', '--heads',
+                                        m.OFFICIAL, 'refs/heads/main'))
+                line = real_line(repo, 'ls-remote', '--exit-code', '--heads',
+                                 str(self.repo), 'refs/heads/candidate', **kwargs)
+                sha, ref = line.split('\t')
+                self.assertEqual(ref, 'refs/heads/candidate')
+                return sha + '\trefs/heads/main'
+            return real_line(repo, *args, **kwargs)
+
+        self.enterContext(mock.patch.object(m, 'exact_git_line', local_readback))
+
+    def test_stale_cached_main_rejected_before_backup(self):
+        self.g('update-ref', 'refs/heads/candidate', self.base)
+        tree = self.dirty()
+        before = (self.repo / 'learning_store.json').read_bytes()
+        with self.assertRaisesRegex(m.Hold, '^EXACT_NEW_MAIN_READBACK_REQUIRED$'):
+            self.apply()
+        self.assertEqual(self.base, self.g('rev-parse', 'HEAD').strip())
+        self.assertEqual(tree, self.g('write-tree').strip())
+        self.assertEqual(before, (self.repo / 'learning_store.json').read_bytes())
+        self.assertFalse(self.backups.exists())
+
     def g(self, *args):
         return subprocess.check_output(['git', '-C', str(self.repo), *args], stderr=subprocess.DEVNULL).decode()
 
