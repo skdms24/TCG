@@ -189,7 +189,7 @@ def reviewed_tool_descendants(paths, pins, *, repo, reader, current):
 
 
 def validate_scheduler_cutover(source):
-    """Prove the exact repository migration for seven historical scheduler readers."""
+    """Prove the exact repository migration for enumerated historical scheduler readers."""
     name = 'TABLET_SCHEDULED_UPDATE.sh'
     assert source in ('cbf53671310d0181e2aa35667fe9d51ff2d33781',
                       'd31254c5ee1f82dcd14727bb94a6b1b53074ac00',
@@ -197,7 +197,8 @@ def validate_scheduler_cutover(source):
                       '4a1baf4fc3b52b1a81829b02070a58452854b33e',
                       '3aacfbeef3436837ac47b80f9785cd3898e3d67d',
                       '3345fb845217d2d331b4feb80180c6a1ac9dfc12',
-                      'ebe077c18aee08b8466f4cd7f2b41216f3b3d813')
+                      'ebe077c18aee08b8466f4cd7f2b41216f3b3d813',
+                      '0389a135840e8ecb168716e11d81554f03a12d66')
     parent = '854f5fd7c1799d38e96b308c377cd6dc5fd7925c'
     cutover = 'f94ca5a24cecf2127d78f0ca934b3435261faea7'
     old = dict(blob='2b30b108928fb41436182e20fadbb262aaae2135', bytes=21353,

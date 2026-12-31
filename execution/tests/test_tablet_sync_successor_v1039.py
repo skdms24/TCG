@@ -19,6 +19,29 @@ META = {"TCG_CROSSCHECK/TABLET_GPT_TCG_GRADER_SYNC_CONTRACT_V1039.json":"9a51b2a
 PRIOR_META = {"TCG_CROSSCHECK/TABLET_GPT_TCG_GRADER_SYNC_CONTRACT_V1037.json":"9298aa51c17d378a156b11d43b62992633f6aa119586fd800cbe8b6d0d5c2ad8","TCG_CROSSCHECK/TABLET_GPT/learning_snapshot_v1037_delta.json":"cf7e8f14421ee3c7453a3d9774f01216258280667343502f6448ddf67a0d4082","TCG_CROSSCHECK/TCG_GRADER/tablet_gpt_learning_receipt_v1037.json":"03d10745ba0e584cdd85c3dcee70e5187af343ac17ffe11e456be9a326436676"}
 TRANSITION = ["execution/tests/test_video_ui_successor_v881.py","tcg_updater.py"]
 
+def reviewed_v1039_repository_cutover(paths):
+    """Delegate only the exact repository migration, retaining historical pins."""
+    from execution import tablet_tool_recovery_successor_20261127 as proof
+    scheduler = 'TABLET_SCHEDULED_UPDATE.sh'
+    workflow = '.github/workflows/gpt-tcg-drive-package.yml'
+    relevant = set(paths) & {scheduler, workflow}
+    if not relevant:
+        return set()
+    require(len(paths) == len(set(paths)), 'duplicate cutover evidence')
+    raw_manifest = live('integrity_manifest.json')
+    require(raw_manifest == git('show', 'HEAD:integrity_manifest.json'), 'uncommitted cutover manifest')
+    pins = json.loads(raw_manifest)['files']
+    if scheduler in relevant:
+        proof.validate_scheduler_cutover(CANDIDATE)
+        current = live(scheduler)
+        require(pins[scheduler] == {'sha256': hashlib.sha256(current).hexdigest(), 'bytes': len(current)}, 'scheduler manifest')
+    if workflow in relevant:
+        require(PINS[workflow] == proof.EXPECTED['files'][workflow], 'workflow historical pin')
+        proof.pinned(CANDIDATE, workflow, PINS[workflow])
+        require(proof.validate_tablet_tool_recovery(workflow, proof.EXPECTED['baseline'][workflow]['sha256']), 'workflow cutover proof')
+    return relevant
+
+
 def validate_v1039():
     prior, old_delta, old_receipt = (load(n, PRIOR_META[n]) for n in PRIOR)
     c, d, r = (load(n, META[n]) for n in FILES[:3])
@@ -85,17 +108,21 @@ def validate_v1039():
     exact_promo = reviewed_promo_date_paths(post, source=CANDIDATE, reader=git, current=live)
     from execution.feature_fix_successor_20261205 import reviewed_fix_paths
     exact_fix = set(reviewed_fix_paths(post, source=CANDIDATE, reader=git))
-    require([name for name in post if name not in exact_promo | exact_fix] == [], 'unreviewed watched change')
+    exact_cutover = reviewed_v1039_repository_cutover(post)
+    require([name for name in post if name not in exact_promo | exact_fix | exact_cutover] == [], 'unreviewed watched change')
     require(validate_v1037() == sorted(PREVIOUS_PINS), 'previous source proof')
     require(reviewed_precollect_paths(TRANSITION, source=PREVIOUS) == set(TRANSITION), 'precollect proof')
     for n, pin in PINS.items():
         raw = git('show', CANDIDATE + ':' + n)
         entry = ('100644 blob ' + pin['blob'] + '\t' + n + '\0').encode()
-        require(git('ls-tree', '-z', CANDIDATE, '--', n) == entry
-                == git('ls-tree', '-z', 'HEAD', '--', n), 'tree: ' + n)
+        require(git('ls-tree', '-z', CANDIDATE, '--', n) == entry, 'historical tree: ' + n)
         require(hashlib.sha256(raw).hexdigest() == pin['sha256'] and len(raw) == pin['bytes'], 'digest: ' + n)
-        require(live(n) == raw == git('show', 'HEAD:' + n), 'source: ' + n)
-        require(manifest[n] == {'sha256': pin['sha256'], 'bytes': pin['bytes']}, 'source manifest: ' + n)
+        if n in exact_cutover:
+            require(reviewed_v1039_repository_cutover([n]) == {n}, 'cutover source proof: ' + n)
+        else:
+            require(git('ls-tree', '-z', 'HEAD', '--', n) == entry, 'tree: ' + n)
+            require(live(n) == raw == git('show', 'HEAD:' + n), 'source: ' + n)
+            require(manifest[n] == {'sha256': pin['sha256'], 'bytes': pin['bytes']}, 'source manifest: ' + n)
     return sorted(PINS)
 
 def assert_latest_reviewed_scope(testcase, version, candidate_commit, post):
@@ -117,6 +144,8 @@ def assert_latest_reviewed_scope(testcase, version, candidate_commit, post):
             source=CANDIDATE, reader=git, current=live)
         exact_photo = reviewed_photo_paths(remaining, source=CANDIDATE)
         remaining = [name for name in remaining if name not in exact_event | exact_photo]
+        exact_cutover = reviewed_v1039_repository_cutover(remaining)
+        remaining = [name for name in remaining if name not in exact_cutover]
         testcase.assertIn(remaining, ([], ["update_promo_events.py"]))
         testcase.assertEqual(sorted(PINS), validate_v1039())
     else:
@@ -139,6 +168,32 @@ class TabletSyncV1039Tests(unittest.TestCase):
                 with self.subTest(version=version, paths=paths), self.assertRaises(AssertionError):
                     assert_latest_reviewed_scope(self, version, commit, paths)
             proof.assert_called_once_with()
+
+    def test_repository_cutover_only_exact_known_paths(self):
+        scheduler = 'TABLET_SCHEDULED_UPDATE.sh'
+        workflow = '.github/workflows/gpt-tcg-drive-package.yml'
+        self.assertEqual(reviewed_v1039_repository_cutover([scheduler, workflow, 'unknown.py']), {scheduler, workflow})
+        self.assertEqual(reviewed_v1039_repository_cutover(['unknown.py']), set())
+        with self.assertRaises(AssertionError):
+            reviewed_v1039_repository_cutover([scheduler, scheduler])
+        # No unrelated paths become approved by the cutover bridge.
+        with patch(__name__ + '.validate_v1039', return_value=sorted(PINS)):
+            with self.assertRaises(AssertionError):
+                assert_latest_reviewed_scope(self, 1039, CANDIDATE, [scheduler, 'unknown.py'])
+
+    def test_repository_cutover_rejects_live_drift_and_wrong_manifest(self):
+        from execution import tablet_tool_recovery_successor_20261127 as proof
+        scheduler = 'TABLET_SCHEDULED_UPDATE.sh'
+        workflow = '.github/workflows/gpt-tcg-drive-package.yml'
+        original = proof.live_bytes
+        for path in (scheduler, workflow):
+            with self.subTest(path=path), patch.object(proof, 'live_bytes', side_effect=lambda n: original(n) + (b'x' if n == path else b'')):
+                with self.assertRaises(AssertionError):
+                    reviewed_v1039_repository_cutover([path])
+        current = live
+        with patch(__name__ + '.live', side_effect=lambda n: current(n) + (b' ' if n == 'integrity_manifest.json' else b'')):
+            with self.assertRaises(AssertionError):
+                reviewed_v1039_repository_cutover([scheduler])
 
     def test_legacy_scope_bridge_rejects_failed_proof(self):
         for failure in ([], ['unknown.py']):
