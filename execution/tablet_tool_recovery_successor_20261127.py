@@ -199,6 +199,7 @@ def validate_scheduler_cutover(source):
                       '3345fb845217d2d331b4feb80180c6a1ac9dfc12',
                       'ebe077c18aee08b8466f4cd7f2b41216f3b3d813',
                       '8990c3ecb0e7c42f38a2ce1fcbfa94fd9ae6dc63',
+                      '9b9d89e3e6fc108d8cdbb7dde8b8d52c19fa0f1d',
                       '6cd8c3da3d17bc8983b0467441380acd00ce0eb4',
                       '0389a135840e8ecb168716e11d81554f03a12d66')
     parent = '854f5fd7c1799d38e96b308c377cd6dc5fd7925c'

@@ -3676,8 +3676,8 @@
       "bytes": 7551
     },
     "execution/tablet_tool_recovery_successor_20261127.py": {
-      "sha256": "1aba3a1eca421c86e6fb3c56cf2819805693826afeaf9364282094ea0c6b2002",
-      "bytes": 10443
+      "sha256": "ffa8e669d162bf9326e375a7b3a122a743f5228cb12f890bb8162b9246484b05",
+      "bytes": 10509
     },
     "execution/tablet_unified_runtime_v889.py": {
       "sha256": "216efa2d84d35d0e9ede35567fe7393a7ecb15e99a8363a6758f7c5d321aa289",
@@ -5496,8 +5496,8 @@
       "bytes": 13747
     },
     "sync_v376_successor_test_support.py": {
-      "sha256": "4792a376d8e408d640465b46f0d9570005eef75d04ad7576f42e7d48fc7b3268",
-      "bytes": 366912
+      "sha256": "8c3b89e74c335a12fe0c6e13bb6528e7346312670c674df0755b6cee487dfeda",
+      "bytes": 367771
     },
     "tablet_autonomous_evolution_v371.py": {
       "sha256": "cb794bc11ca5c9518a1f37a23e379f9dc192ac417829a70d9d9ce9b50468111b",

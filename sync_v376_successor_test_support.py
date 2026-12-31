@@ -5543,6 +5543,7 @@ V884_SUPPORT = ('execution/tests/test_catalog_image_successor_v880.py',
                 'execution/tests/test_tablet_sync_successor_v883.py')
 
 
+@head_validation_request(share_objects=True)
 def assert_v884_successor(testcase):
     """Verify the exact cumulative candidate and uncached current file bytes."""
     paths = (V884_CONTRACT,
@@ -5612,6 +5613,15 @@ def assert_v884_successor(testcase):
     expected = candidate['watched_paths']
     testcase.assertTrue(expected)
     testcase.assertEqual(expected, watched(V884_BASE, V884_CANDIDATE))
+    # Reject live drift before traversing expensive descendant proofs.
+    # Only use paths already bound to the immutable candidate diff.
+    for name in sorted(set(expected) | set(V884_SUPPORT)):
+        target = ROOT / name
+        testcase.assertFalse(target.is_symlink(), name)
+        testcase.assertTrue(target.is_file(), name)
+        committed = _git_validation_output(['git', 'show', 'HEAD:' + name],
+                                           cwd=ROOT, timeout=30)
+        testcase.assertEqual(target.read_bytes(), committed, name)
     post_v884 = watched(V884_CANDIDATE, 'HEAD')
     reviewed_later = set()
     if post_v884:
@@ -5655,6 +5665,10 @@ def assert_v884_successor(testcase):
             prior=_git_validation_output(['git','show',V884_CANDIDATE+':'+name],cwd=ROOT,timeout=30)
             testcase.assertTrue(validate_v1003_ui(name,prior_digest=hashlib.sha256(prior).hexdigest()))
             reviewed_later.add(name)
+        if 'TABLET_SCHEDULED_UPDATE.sh' in post_v884:
+            from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
+            validate_scheduler_cutover(V884_CANDIDATE)
+            reviewed_later.add('TABLET_SCHEDULED_UPDATE.sh')
         post_v884 = [p for p in post_v884 if p not in reviewed_later]
     from execution.workspace_sync_scope_v1018 import reviewed_workspace_scope_v1018
     covered_workspace = reviewed_workspace_scope_v1018(post_v884, source=V884_CANDIDATE)
