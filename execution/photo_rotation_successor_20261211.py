@@ -131,6 +131,8 @@ def reviewed_rotation_paths(paths, *, source):
         expected["files"][path] = pin(after)
         if path == COLLECTOR:
             after = regular(CAPACITY, path)
+        if path == "execution/tablet_image_collection_policy.py":
+            after = guarded_image_source(path, after)
         assert regular("HEAD", path) == live(path) == after, f"unreviewed rotation bytes: {path}"
         assert current[path] == pin(after), f"unreviewed rotation manifest: {path}"
     assert manifest(regular(CANDIDATE, MANIFEST)) == expected, "unreviewed rotation manifest delta"
@@ -191,3 +193,25 @@ def validate_diagnostics(source):
         assert entries[name] == pin(data)
     assert expected == manifest(regular(candidate,MANIFEST))
     return True
+
+
+PILLOW_BASE = "c1276be505afaf6982443cbddda7424a9315280b"
+PILLOW_INSERT = b"import safe_runtime  # noqa: F401  # Block Pillow ImageMath on standalone imports.\n\n"
+PILLOW_OC = ("ocr_accuracy_boost_v147.py", "ocr_multistage_regions_v16.py")
+
+
+def guarded_image_source(path, before):
+    """Only the literal guard insertion on the exact V56 source is reviewed."""
+    anchors = {
+        "execution/tablet_image_collection_policy.py": b"PERIOD_SECONDS=",
+        **dict.fromkeys(PILLOW_OC, b"from PIL import"),
+    }
+    anchor = anchors[path]
+    git("merge-base", "--is-ancestor", PILLOW_BASE, "HEAD")
+    assert regular(PILLOW_BASE, path) == before and before.count(anchor) == 1
+    guard = regular(PILLOW_BASE, "safe_runtime.py")
+    assert regular("HEAD", "safe_runtime.py") == live("safe_runtime.py") == guard
+    after = before.replace(anchor, PILLOW_INSERT + anchor, 1)
+    assert regular("HEAD", path) == live(path) == after, path
+    assert manifest(live(MANIFEST))["files"][path] == pin(after)
+    return after

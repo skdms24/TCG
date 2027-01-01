@@ -26,6 +26,8 @@ import tempfile
 import time
 from typing import Any
 
+import safe_runtime  # noqa: F401  # Block Pillow ImageMath on standalone imports.
+
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 from ocr_multistage_regions_v16 import STAGE_REGION_COUNTS, crop_region, region_specs

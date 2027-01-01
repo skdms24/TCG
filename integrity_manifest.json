@@ -3432,12 +3432,16 @@
       "bytes": 5167
     },
     "execution/photo_rotation_successor_20261211.py": {
-      "sha256": "b8cc6689522f63b970f1c306f0ff7db4fdc8f0d75b176f1554f58727d6695e1b",
-      "bytes": 9652
+      "sha256": "b790c03c1882defed40f4be085e708cf444e67a3b0fe3941670627da4c3347c9",
+      "bytes": 10793
     },
     "execution/photo_snapshot_successor_20261206.py": {
       "sha256": "5185559c3ab3b6d6ff546615c3cfda786b4a0e4205e4b5f6094624b08d690aab",
       "bytes": 3665
+    },
+    "execution/pillow_release_check.py": {
+      "sha256": "0ee6c34f696bd04513f47fd51e8772726576cabc2814db17ddd2359b4852d3a3",
+      "bytes": 4335
     },
     "execution/precollect_boundary_successor_20261129.py": {
       "sha256": "99201914e55f5f5bfd4a26332ee41227f65182700f0e6646a415b3dc3efabd71",
@@ -3584,8 +3588,8 @@
       "bytes": 2595
     },
     "execution/tablet_image_collection_policy.py": {
-      "sha256": "2dac9d4725e23c001db23293c1d69af61677ec260593e37f936ab609fc644d99",
-      "bytes": 8014
+      "sha256": "e2ca51d2a93302b092b26de5f8dd0dbb1aaf9982d5d80390f746739525e52f23",
+      "bytes": 8098
     },
     "execution/tablet_image_metadata_repair.py": {
       "sha256": "ea499f1daa587475bc18b8da993da6584c44bb7a03f60872ac0d32dd042d0a94",
@@ -3608,8 +3612,8 @@
       "bytes": 22059
     },
     "execution/tablet_image_unified_v888.py": {
-      "sha256": "175264c4898f9d4f3c1b9483499a3a0e6a6ad9f8ba5be69665e42eb152223b3a",
-      "bytes": 22390
+      "sha256": "165e035ad5ee20ec7f4d2d29e894fd0889fd948f7394b7f298d8381be027cc07",
+      "bytes": 22474
     },
     "execution/tablet_inplace_patch.py": {
       "sha256": "21af399e4f23b90305faec5abf7f5ded2a5d4834825fd12b578809542fed4238",
@@ -3680,8 +3684,8 @@
       "bytes": 11461
     },
     "execution/tablet_unified_runtime_v889.py": {
-      "sha256": "216efa2d84d35d0e9ede35567fe7393a7ecb15e99a8363a6758f7c5d321aa289",
-      "bytes": 15154
+      "sha256": "aa232d857e320287c6649cea8f7fe9754be9597bfed905aea72dd07949768509",
+      "bytes": 15238
     },
     "execution/tablet_unified_ui_v890.py": {
       "sha256": "f8bc95f52673a9923f399dfacf6612bdcbb823f776d047aaa837b6f7e9d576f9",
@@ -4106,6 +4110,10 @@
     "execution/tests/test_pillow_imagemath_policy.py": {
       "sha256": "c018c52934419962305bac22e37e3b0572a5d56bf2345ba54ee5235d2cfa8a37",
       "bytes": 3039
+    },
+    "execution/tests/test_pillow_release_check.py": {
+      "sha256": "95b0070c9f113a8b1b6b7870b9bbd7634aeca70fb9b230d6d6354bcfe028549e",
+      "bytes": 5487
     },
     "execution/tests/test_pokemon_retired_link_migration_v356.py": {
       "sha256": "0f9c27be9f380405ce5e140ccd8363465bcfa22b29e7ea26047fb38ec4513b09",
@@ -5196,16 +5204,16 @@
       "bytes": 2271
     },
     "ocr_accuracy_boost_v147.py": {
-      "sha256": "82889b051d103b9b6eda6d78a5c79992739dc230a67d5c50f08dd5cc7e0eb633",
-      "bytes": 21996
+      "sha256": "8711a98c342b86417b9e0155371e028050e0dfca5f1a88c31341815263c6b1fd",
+      "bytes": 22080
     },
     "ocr_front_back_fallback_v148.py": {
       "sha256": "a4f42365c05e575bf304b462ee0216605dc18a74c9d7542676aaf6e24f07a07d",
       "bytes": 5707
     },
     "ocr_multistage_regions_v16.py": {
-      "sha256": "9920ffa2f9709c379d65ba534219b255f50a69bf08ff3c16dd8cbe61ec3d9373",
-      "bytes": 5675
+      "sha256": "cae833d7ffcf8d7ed50cce7fd69613a8ad5b1711a5c456806c609647cefb4104",
+      "bytes": 5759
     },
     "official_box_catalog_v626.html": {
       "sha256": "9e271a2b7a8f3ce58b077bb6ac74da8610495bb962719f63035ff022d001b13d",
@@ -5500,8 +5508,8 @@
       "bytes": 13747
     },
     "sync_v376_successor_test_support.py": {
-      "sha256": "4b576ea028f9d4201fdc726f88488b9adc5fc40ec148ccbb6e02c74ec6d01f3c",
-      "bytes": 371897
+      "sha256": "99a6444e3ba267040efc5fbae2e8e6746514dbff4b54b84ea5fe36b2348f8ac9",
+      "bytes": 372959
     },
     "tablet_autonomous_evolution_v371.py": {
       "sha256": "cb794bc11ca5c9518a1f37a23e379f9dc192ac417829a70d9d9ce9b50468111b",

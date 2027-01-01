@@ -1043,6 +1043,7 @@ def preserve_reviewed_v525_grade_scope(
     visible: list[str], source: str, head: str = "HEAD", *, prior_head: str | None = None
 ) -> list[str]:
     """Keep exact reviewed V525/V545/V620 successors separate from historic edits."""
+    visible = _guarded_ocr_scope(visible, source, head, prior_head)
     visible = _pillow_runtime_scope(visible, source, head, prior_head)
     # Direct comparisons do not pass through _watched_paths. Never reclassify
     # a caller's explicit intermediate boundary as a migration to HEAD.
@@ -6087,3 +6088,23 @@ def preserve_reviewed_v1018_scope(visible, source, head='HEAD'):
         return [name for name in visible if name not in removed]
     except (AssertionError, OSError, ValueError, KeyError, ImportError, subprocess.SubprocessError):
         return visible
+
+def _guarded_ocr_scope(visible, source, head, prior_head=None):
+    """Exact current OCR guard additions only, retain all unrelated differences."""
+    if (head != "HEAD" or prior_head not in (None, "HEAD")
+            or len(visible) != len(set(visible))
+            or source not in (*_DIRECT_DRIVE_SOURCES, V426_CANDIDATE, V427_CANDIDATE,
+                              V428_CANDIDATE, V431_CANDIDATE, V432_CANDIDATE)):
+        return visible
+    from execution.photo_rotation_successor_20261211 import (
+        PILLOW_BASE, PILLOW_OC, git, guarded_image_source, regular,
+    )
+    if not set(PILLOW_OC).intersection(visible):
+        return visible
+    try:
+        git("merge-base", "--is-ancestor", source, PILLOW_BASE)
+        for path in PILLOW_OC:
+            guarded_image_source(path, regular(source, path))
+    except (AssertionError, KeyError, ValueError, OSError, subprocess.SubprocessError):
+        return visible
+    return [path for path in visible if path not in PILLOW_OC]

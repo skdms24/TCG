@@ -13,6 +13,8 @@ import stat
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
+import safe_runtime  # noqa: F401  # Block Pillow ImageMath on standalone imports.
+
 import tablet_image_auto_v2 as auto
 import tablet_image_library_v1 as library
 from execution.tablet_image_unified_v888 import repair_existing, export_html

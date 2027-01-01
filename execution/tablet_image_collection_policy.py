@@ -6,6 +6,8 @@ import time
 from datetime import timezone
 from email.utils import parsedate_to_datetime
 
+import safe_runtime  # noqa: F401  # Block Pillow ImageMath on standalone imports.
+
 PERIOD_SECONDS=6*3600
 RUN_IMAGES=36
 DAY_IMAGES=144
