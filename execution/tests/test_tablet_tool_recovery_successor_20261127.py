@@ -174,6 +174,29 @@ class SchedulerCutoverTests(unittest.TestCase):
         with patch.object(proof, 'live_bytes', return_value=b'changed'):
             self.assertEqual(scope(paths, source), paths)
 
+    def test_v656_scheduler_requires_exact_cutover(self):
+        from sync_v376_successor_test_support import preserve_reviewed_v657_scope as scope
+        paths = ['TABLET_SCHEDULED_UPDATE.sh', 'other']
+        self.assertEqual(scope(paths, self.source), ['other'])
+        self.assertEqual(scope(paths, self.source, 'HEAD~1'), paths)
+        self.assertEqual(scope(paths, '0' * 40), paths)
+        with patch.object(proof, 'live_bytes', return_value=b'changed'):
+            self.assertEqual(scope(paths, self.source), paths)
+
+    def test_v880_and_v883_cutover_boundaries(self):
+        import sync_v376_successor_test_support as sync
+        paths = ['TABLET_SCHEDULED_UPDATE.sh', 'unreviewed.py']
+        for ref in ('6c78831bbb6e188717f86ef90243a836d2e0b67a',
+                    '742751dce03c711f7a4ca7a882d2fec69fb3ac55'):
+            with self.subTest(source=ref):
+                check = sync._verified_scheduler_paths
+                self.assertEqual(check(paths, ref, 'HEAD', ref), ['unreviewed.py'])
+                self.assertEqual(check(paths, ref, 'HEAD~1', ref), paths)
+                self.assertEqual(check(paths, self.source, 'HEAD', ref), paths)
+                self.assertEqual(check(paths * 2, ref, 'HEAD', ref), paths * 2)
+                with patch.object(proof, 'live_bytes', return_value=b'changed'):
+                    self.assertEqual(check(paths, ref, 'HEAD', ref), paths)
+
     def test_uncached_live_tamper(self):
         proof.validate_scheduler_cutover(self.source)
         with patch.object(proof, 'live_bytes', return_value=b'changed'), self.assertRaises(AssertionError):

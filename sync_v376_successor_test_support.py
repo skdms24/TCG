@@ -1787,6 +1787,7 @@ _DIRECT_DRIVE_SOURCES = (
     "d77ec75aeb00e0c2394d0e8d3cf3259b9622c56b",  # V372
     "5364126c153b3f13704fbe07f0a56ad1c323f413",  # V373
     "af47dc6e95735be99800669f57610069865efca6",  # V374
+    "d7c8577b514abdbbc15ba9323c4c0deb1945efed",  # V375 via V374
     V377_CANDIDATE, V378_CANDIDATE, V379_CANDIDATE, V380_CANDIDATE,
     V381_CANDIDATE, V382_CANDIDATE, V383_CANDIDATE, V384_CANDIDATE,
 )
@@ -5056,7 +5057,9 @@ def _preserve_image_rotation(visible, source, paths):
 
 
 def preserve_reviewed_v658_scope(visible,source,head='HEAD'):
-    if head == 'HEAD' and source in (V657_PROOF['candidate_commit'], V658_PROOF['candidate_commit']) and 'TABLET_SCHEDULED_UPDATE.sh' in visible:
+    if (head == 'HEAD' and 'TABLET_SCHEDULED_UPDATE.sh' in visible
+            and source in (V656_PROOF['candidate_commit'], V657_PROOF['candidate_commit'],
+                           V658_PROOF['candidate_commit'])):
         from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
         try:
             validate_scheduler_cutover(source)
@@ -5387,11 +5390,24 @@ def preserve_reviewed_v880_scope(visible,source,head='HEAD'):
         return [p for p in visible if p not in paths or p in older]
     except (AssertionError,OSError,UnicodeError,ValueError,KeyError,subprocess.SubprocessError):return visible
 
+def _verified_scheduler_paths(visible, source, head, expected_source):
+    name = 'TABLET_SCHEDULED_UPDATE.sh'
+    if head != 'HEAD' or source != expected_source or visible.count(name) != 1:
+        return visible
+    from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
+    try:
+        validate_scheduler_cutover(source)
+    except (AssertionError, OSError, ValueError, subprocess.SubprocessError):
+        return visible
+    return [path for path in visible if path != name]
+
+
 # PR #958 V881 / V882 bridge.  No historical proof or digest is rewritten.
 @head_validation_request(share_objects=True)
 def preserve_reviewed_v881_scope(visible,source,head='HEAD'):
     """Remove only independently attested V881 changes, not older edits."""
     # V881's original immutable scope remains enforced below; this is a
+    visible = _verified_scheduler_paths(visible, source, head, V880_PROOF['base_commit'])
     # separately proven later successor, not a general watch-path exclusion.
     visible=preserve_reviewed_v995_ui_event_scope(visible,source,head)
     if head=='HEAD':
@@ -5736,6 +5752,7 @@ def preserve_reviewed_v1003_ui_scope(visible, source, head='HEAD'):
 
 def preserve_reviewed_v884_scope(visible, source, head='HEAD'):
     """Delegate only reviewed post-V883 paths; unknown/earlier edits stay visible."""
+    visible = _verified_scheduler_paths(visible, source, head, '742751dce03c711f7a4ca7a882d2fec69fb3ac55')
     visible = preserve_reviewed_v1018_scope(visible, source, head)
     visible = preserve_reviewed_v995_ui_event_scope(visible, source, head)
     visible = preserve_reviewed_v997_runtime_scope(visible, source, head)

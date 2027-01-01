@@ -154,8 +154,13 @@ def validate_tablet_tool_recovery(name, prior_digest, *, repo=None):
         'blob': '3fa8e09381c566ee1f39b154b218aa070638c0c9', 'bytes': 12590,
         'sha256': 'c0fbea2e13c011ede3886425f7610e5802a17a01c68f285ed12962de04fe8f52'}
     assert pinned(cutover, workflow, live_pins[workflow]) == guarded
+    package_test = 'execution/tests/test_package_event_recovery_20261127.py'
+    assert pinned(parent, package_test, e['files'][package_test]) == reviewed[package_test]
+    live_pins[package_test] = {'blob': 'a1ad9b80744915b7a2a9186c529abdaf6ec4ff6e', 'bytes': 4224, 'sha256': 'ad1140389fc26d4def967873d5a19453a9ada2cc12d0c955b108ed1d946a659b'}
+    package_bytes = pinned('HEAD', package_test, live_pins[package_test])
+    successors = {workflow: guarded, package_test: package_bytes}
     for path in e['live_paths']:
-        expected = guarded if path == workflow else reviewed[path]
+        expected = successors.get(path, reviewed[path])
         assert live_bytes(path) == expected, 'unreviewed live bytes: ' + path
         assert pinned('HEAD', path, live_pins[path]) == expected, path
     manifest_raw = live_bytes('integrity_manifest.json')
@@ -199,7 +204,10 @@ def validate_scheduler_cutover(source):
                       '3345fb845217d2d331b4feb80180c6a1ac9dfc12',
                       'ebe077c18aee08b8466f4cd7f2b41216f3b3d813',
                       '8990c3ecb0e7c42f38a2ce1fcbfa94fd9ae6dc63',
+                      '6c78831bbb6e188717f86ef90243a836d2e0b67a',
+                      '742751dce03c711f7a4ca7a882d2fec69fb3ac55',
                       '9b9d89e3e6fc108d8cdbb7dde8b8d52c19fa0f1d',
+                      'ba88782137041467190f252412c1a19858cadc66',
                       '6cd8c3da3d17bc8983b0467441380acd00ce0eb4',
                       '0389a135840e8ecb168716e11d81554f03a12d66')
     parent = '854f5fd7c1799d38e96b308c377cd6dc5fd7925c'

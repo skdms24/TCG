@@ -13,7 +13,7 @@ import tablet_gdrive_sync_perf_v262 as perf
 
 EXPECTED = "a" * 40
 OLD = "b" * 40
-OFFICIAL = "https://github.com/wlghks24/-tcg-grader.git"
+OFFICIAL = "https://github.com/skdms24/TCG.git"
 
 
 class ManifestPinnedUpdateTests(unittest.TestCase):
@@ -59,6 +59,16 @@ class ManifestPinnedUpdateTests(unittest.TestCase):
                 perf.pinned_ensure_exact_main(repo, EXPECTED)
             proc.assert_not_called()
 
+    def test_retired_origin_fails_before_update(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            (repo / ".git").mkdir()
+            with mock.patch.object(perf.core, "run", return_value="https://github.com/wlghks24/-tcg-grader.git"), \
+                    mock.patch.object(perf.subprocess, "run") as proc:
+                with self.assertRaisesRegex(ValueError, "untrusted git origin"):
+                    perf.pinned_ensure_exact_main(repo, EXPECTED)
+                proc.assert_not_called()
+
     def test_invalid_manifest_sha_is_fail_closed(self):
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
@@ -86,7 +96,7 @@ class ManifestPinnedUpdateTests(unittest.TestCase):
             'git merge --ff-only --no-overwrite-ignore "$TARGET_MAIN_SHA"',
             'verify_remote_candidate "$remote_head"',
             'git merge --ff-only --no-overwrite-ignore origin/main',
-            'if [ "$final_exact_head" != "$TARGET_MAIN_SHA" ]',
+            'if [ "${remote_ready:-0}" != "1" ] || [ "${can_update:-0}" != "1" ] || [ "$final_exact_head" != "$TARGET_MAIN_SHA" ]; then',
         )
         for needle in required:
             self.assertIn(needle, src)

@@ -44,10 +44,12 @@ class ReadbackTests(unittest.TestCase):
     def setUp(self):
         case = fixtures.PreservedUpdateTests('test_mm_data_kept_and_both_source_versions_archived')
         self.addCleanup(case.doCleanups)
+        # Capture the real reader before setUp installs its own local transport.
+        original = fixtures.m.exact_git_line
         case.setUp()
         self.case = case
         self.remote = _fixture_remote(case)
-        self.read = _reader(case, self.remote, fixtures.m.exact_git_line)
+        self.read = _reader(case, self.remote, original)
 
     def test_stale_target_blocks_before_backup(self):
         case = self.case

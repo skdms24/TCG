@@ -53,7 +53,7 @@ class TabletGptTcgGraderSyncV382Tests(unittest.TestCase):
                  "tablet_collection_publish.py", "tablet_gdrive_publish.py", "tablet_gdrive_sync.py",
                  "tablet_gdrive_sync_hardening.py", "tablet_gdrive_sync_perf_v262.py", "tablet_runtime_qa.py"]
         visible = paths + ["unreviewed.py"]
-        for version in (*range(369, 375), *range(377, 385)):
+        for version in (*range(369, 376), *range(377, 385)):
             contract = ROOT / "TCG_CROSSCHECK" / f"TABLET_GPT_TCG_GRADER_SYNC_CONTRACT_V{version}.json"
             source = load(contract)["candidate_sync"]["candidate_commit"]
             with self.subTest(version=version):

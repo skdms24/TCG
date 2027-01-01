@@ -3676,8 +3676,8 @@
       "bytes": 7551
     },
     "execution/tablet_tool_recovery_successor_20261127.py": {
-      "sha256": "ffa8e669d162bf9326e375a7b3a122a743f5228cb12f890bb8162b9246484b05",
-      "bytes": 10509
+      "sha256": "c328e50e2d59a317b68bc86ce2ab70c1d219ebfd20a7dc853c9b8e9dc50f33b1",
+      "bytes": 11181
     },
     "execution/tablet_unified_runtime_v889.py": {
       "sha256": "216efa2d84d35d0e9ede35567fe7393a7ecb15e99a8363a6758f7c5d321aa289",
@@ -4008,8 +4008,8 @@
       "bytes": 6082
     },
     "execution/tests/test_installer_runtime_guard_20261125.py": {
-      "sha256": "993c7c16149006d247e7d74a7795b2b435e3b2f8e2b59f5b603589308d368d4e",
-      "bytes": 6025
+      "sha256": "56902a33bdd30a26f9372b04cc93bb0068d50e2997d6ef9bc1ebcec39bc80bc2",
+      "bytes": 7154
     },
     "execution/tests/test_installer_runtime_successor.py": {
       "sha256": "f4c2a0ef5bb97583d26d1fffec766435f5316adcd7ac348b23db1d5441f9fa13",
@@ -4092,8 +4092,8 @@
       "bytes": 14266
     },
     "execution/tests/test_package_event_recovery_20261127.py": {
-      "sha256": "21221828c6063c78a60bf3bdd37f696d08d2f9c77987868ed1d5870ab0e5acff",
-      "bytes": 3968
+      "sha256": "ad1140389fc26d4def967873d5a19453a9ada2cc12d0c955b108ed1d946a659b",
+      "bytes": 4224
     },
     "execution/tests/test_photo_link_outcomes_successor_20261206.py": {
       "sha256": "115ec26dbc7d03ee4ed76b1509b0a62082e8c55ae4459c63e0ecef75347c0826",
@@ -4436,8 +4436,8 @@
       "bytes": 7732
     },
     "execution/tests/test_tablet_sync_successor_v1003.py": {
-      "sha256": "6fc92004514c0a1db94daa2d55fb2fec6c335d79d8f06fa538a0286a12d39f3a",
-      "bytes": 5872
+      "sha256": "8192f7d8ae01007a92c547be9b188b13661aaf8bacafe491e040f8cd5c21a612",
+      "bytes": 6110
     },
     "execution/tests/test_tablet_sync_successor_v1014.py": {
       "sha256": "64a83a5e3b06ecfc6c8cf5538a880b6875c3ca1bf4b23adf0c5fa3d9b2f57d33",
@@ -4488,8 +4488,8 @@
       "bytes": 6298
     },
     "execution/tests/test_tablet_tool_recovery_successor_20261127.py": {
-      "sha256": "19b38003924f0908067409e8359f51081fcaae230f1ac350da087984979bd0ec",
-      "bytes": 10053
+      "sha256": "2c020086d8040f8fa80a4bae59804af7ba67f59505abad79a8fc47d78ae08c06",
+      "bytes": 11459
     },
     "execution/tests/test_tablet_unified_runtime_v889.py": {
       "sha256": "ca0749462404bc31675f828b08ee5f5f9f796d583711c5502d58c1138d3ba12a",
@@ -5496,8 +5496,8 @@
       "bytes": 13747
     },
     "sync_v376_successor_test_support.py": {
-      "sha256": "8c3b89e74c335a12fe0c6e13bb6528e7346312670c674df0755b6cee487dfeda",
-      "bytes": 367771
+      "sha256": "650ba26d297944d904441c75faadd5c42c2515f28a431b86385fc462f1436320",
+      "bytes": 368622
     },
     "tablet_autonomous_evolution_v371.py": {
       "sha256": "cb794bc11ca5c9518a1f37a23e379f9dc192ac417829a70d9d9ce9b50468111b",
@@ -7120,7 +7120,7 @@
       "bytes": 6422
     },
     "test_tablet_gpt_tcg_grader_sync_v382.py": {
-      "sha256": "014ff17e734273dc2f7c842dd8b82d86d838462fe3de8754bbeabac57748dfc3",
+      "sha256": "799126ac0945d9aee2fdb17e486a3bf710a28ec687e1b9fb0a405b2c0bf1fe9a",
       "bytes": 7946
     },
     "test_tablet_gpt_tcg_grader_sync_v383.py": {
@@ -7396,8 +7396,8 @@
       "bytes": 716
     },
     "test_tablet_gpt_tcg_grader_sync_v648.py": {
-      "sha256": "df0859ff8b01c622b4c3774bb2d0b100713c6c7e0ea0cbffd3e33a0f2dff8b80",
-      "bytes": 3239
+      "sha256": "b0ac6dc99b285881342d3f4b945ab2122b2ba2b9af6b4f7647a0baff57f987e2",
+      "bytes": 3348
     },
     "test_tablet_gpt_tcg_grader_sync_v649.py": {
       "sha256": "8f619808cd842b164bbb5c0f02cbe06dc4c2bc1e916dac5c25015a1cbff0b633",
@@ -7472,8 +7472,8 @@
       "bytes": 2709
     },
     "test_tablet_manifest_target_race_v273.py": {
-      "sha256": "7f406e77f9d372aec98d9698f02c3524d5c11dfbf9e82ff7d0ba8ee70ff53ff8",
-      "bytes": 4436
+      "sha256": "2c58c508c81a38ea6f312eacfa8a0d8942d24d8153c8e3c2ceb46310046a3c1b",
+      "bytes": 5046
     },
     "test_tablet_modern_ui_v274.py": {
       "sha256": "94ffacdb2b8a5201b43247dea90e0035f9450912ade0d88789bc2b7f4433d415",

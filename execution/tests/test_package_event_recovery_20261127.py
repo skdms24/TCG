@@ -75,6 +75,10 @@ class PackageEventRecoveryTests(unittest.TestCase):
             first, rest = source.split("          static_stale_only() {", 1)
             tail = rest.split("          transient_degraded_only()", 1)[1]
             return first, tail
-        self.assertEqual(without_classifier(self.before), without_classifier(self.current))
+        marker = "  package:\n    runs-on: ubuntu-24.04\n"
+        self.assertEqual(self.before.count(marker), 1)
+        guarded = self.before.replace(
+            marker, "  package:\n    if: github.repository == 'skdms24/TCG'\n    runs-on: ubuntu-24.04\n")
+        self.assertEqual(without_classifier(guarded), without_classifier(self.current))
         collector = (ROOT / "update_promo_events.py").read_text(encoding="utf-8")
         self.assertIn("data = apply_retention(data, today=event_today())", collector)
