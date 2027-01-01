@@ -1043,6 +1043,7 @@ def preserve_reviewed_v525_grade_scope(
     visible: list[str], source: str, head: str = "HEAD", *, prior_head: str | None = None
 ) -> list[str]:
     """Keep exact reviewed V525/V545/V620 successors separate from historic edits."""
+    visible = _pillow_runtime_scope(visible, source, head, prior_head)
     # Direct comparisons do not pass through _watched_paths. Never reclassify
     # a caller's explicit intermediate boundary as a migration to HEAD.
     if prior_head is None and source in _DIRECT_DRIVE_SOURCES:
@@ -1791,6 +1792,50 @@ _DIRECT_DRIVE_SOURCES = (
     V377_CANDIDATE, V378_CANDIDATE, V379_CANDIDATE, V380_CANDIDATE,
     V381_CANDIDATE, V382_CANDIDATE, V383_CANDIDATE, V384_CANDIDATE,
 )
+
+
+def _pillow_runtime_scope(visible, source, head, prior_head=None):
+    """Verify the V55 security successor only for exact legacy HEAD comparisons."""
+    name = "safe_runtime.py"
+    if (head != "HEAD" or prior_head not in (None, "HEAD") or name not in visible
+            or len(visible) != len(set(visible))):
+        return visible
+    if source not in (*_DIRECT_DRIVE_SOURCES, V426_CANDIDATE, V427_CANDIDATE,
+                      V428_CANDIDATE, V431_CANDIDATE, V432_CANDIDATE):
+        return visible
+
+    parent = "0e29e3c3452d92b3e360d6bc827dac0af9716f51"
+    candidate = "883c3b5aeb8423edba30ecd3a59059850f642f3c"
+    tree = "e6c248844fb85560c4e5b48887d2656c2990e2d2"
+    pins = {
+        name: "96e9935fe02d145c007fbd7b99f3b8e5312ed7d4",
+        ".github/workflows/github-skills-quality-v438.yml": "c36e00d28f01162d4a22d973c45939c0b74b18cb",
+        "execution/tests/test_pillow_imagemath_policy.py": "54f70fa58deab1ae79e3d490e6eec73f7b739c59",
+    }
+
+    def read(*args):
+        return subprocess.check_output(["git", "--no-replace-objects", *args], cwd=ROOT, timeout=30)
+
+    try:
+        if read("log", "-1", "--format=%P %T", candidate).decode().split() != [parent, tree]:
+            return visible
+        read("merge-base", "--is-ancestor", source, parent)
+        read("merge-base", "--is-ancestor", candidate, "HEAD")
+        old = b"100644 blob 975380995189d34604bee7989666c2bc3457185a\tsafe_runtime.py\0"
+        if any(read("ls-tree", "-z", ref, "--", name) != old for ref in (source, parent)):
+            return visible
+        expected = [f"100644 blob {pins[path]}\t{path}" for path in sorted(pins)]
+        for ref in (candidate, "HEAD"):
+            rows = read("ls-tree", "-z", ref, "--", *pins).decode().split("\0")
+            if rows != expected + [""]:
+                return visible
+        for path in pins:
+            live = ROOT / path
+            if live.is_symlink() or not live.is_file() or live.read_bytes() != read("show", candidate + ":" + path):
+                return visible
+        return [path for path in visible if path != name]
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        return visible
 
 
 def _drive_cutover_scope(visible, source, head):

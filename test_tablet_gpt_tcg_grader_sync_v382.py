@@ -46,6 +46,33 @@ def watched_paths(contract, source, head="HEAD"):
     return preserve_reviewed_v525_grade_scope(visible, source, head)
 
 class TabletGptTcgGraderSyncV382Tests(unittest.TestCase):
+    def test_pillow_runtime_successor_is_exact(self):
+        from sync_v376_successor_test_support import _pillow_runtime_scope as check
+        paths = ["safe_runtime.py", "unknown.py"]
+        for version in (*range(369, 376), *range(377, 385), 426, 427, 428, 431, 432):
+            contract = ROOT / "TCG_CROSSCHECK" / f"TABLET_GPT_TCG_GRADER_SYNC_CONTRACT_V{version}.json"
+            source = load(contract)["candidate_sync"]["candidate_commit"]
+            with self.subTest(version=version):
+                self.assertEqual(check(paths, source, "HEAD"), ["unknown.py"])
+                self.assertEqual(check(paths, source, source), paths)
+                self.assertEqual(check(paths, source, "HEAD", source), paths)
+        self.assertEqual(check(paths, "0" * 40, "HEAD"), paths)
+        self.assertEqual(check(paths * 2, CANDIDATE_SHA, "HEAD"), paths * 2)
+
+    def test_pillow_runtime_rejects_drift(self):
+        from unittest.mock import patch
+        from sync_v376_successor_test_support import _pillow_runtime_scope as check
+        paths = ["safe_runtime.py"]
+        original = Path.read_bytes
+        for name in ("safe_runtime.py", ".github/workflows/github-skills-quality-v438.yml",
+                     "execution/tests/test_pillow_imagemath_policy.py"):
+            def changed(path):
+                return original(path) + (b"x" if path == ROOT / name else b"")
+            with self.subTest(name=name), patch.object(Path, "read_bytes", changed):
+                self.assertEqual(check(paths, CANDIDATE_SHA, "HEAD"), paths)
+        with patch.object(subprocess, "check_output", side_effect=OSError("missing history")):
+            self.assertEqual(check(paths, CANDIDATE_SHA, "HEAD"), paths)
+
     def test_direct_migration_is_exact_and_keeps_other_changes(self):
         from unittest.mock import patch
         import sync_v376_successor_test_support as sync
