@@ -193,10 +193,19 @@ def reviewed_tool_descendants(paths, pins, *, repo, reader, current):
     return candidates
 
 
+WORKSPACE_SCHEDULER_SOURCES = (
+    '6bdfd15d5f71ad3dfe7c13f77936c7d78f866312',
+    '411e410a35786a565501515886b32c66401af902',
+    '2d8039a46a92784ea1286ff22711836b0121746e',
+    'e5875ab638db531dbc805fa2967c236840afdfe9',
+)
+
+
 def validate_scheduler_cutover(source):
     """Prove the exact repository migration for enumerated historical scheduler readers."""
     name = 'TABLET_SCHEDULED_UPDATE.sh'
-    assert source in ('cbf53671310d0181e2aa35667fe9d51ff2d33781',
+    assert source in (*WORKSPACE_SCHEDULER_SOURCES,
+                      'cbf53671310d0181e2aa35667fe9d51ff2d33781',
                       'd31254c5ee1f82dcd14727bb94a6b1b53074ac00',
                       'f52be0e193c161f6e9d8fa44da27a23b85eff8b0',
                       '4a1baf4fc3b52b1a81829b02070a58452854b33e',

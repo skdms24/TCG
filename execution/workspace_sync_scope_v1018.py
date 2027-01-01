@@ -25,6 +25,13 @@ def reviewed_workspace_scope_v1018(paths, *, source=None):
     from execution.precollect_boundary_successor_20261129 import reviewed_precollect_paths
     if source is None:
         return result
+    from execution.tablet_tool_recovery_successor_20261127 import (
+        WORKSPACE_SCHEDULER_SOURCES, validate_scheduler_cutover,
+    )
+    scheduler = 'TABLET_SCHEDULED_UPDATE.sh'
+    if scheduler in paths and source in WORKSPACE_SCHEDULER_SOURCES:
+        if validate_scheduler_cutover(source):
+            result.add(scheduler)
     from execution.photo_link_outcomes_successor_20261206 import reviewed_photo_paths
     return (result | reviewed_precollect_paths(paths, source=source)
             | reviewed_training_fix_scope(paths, source=source)

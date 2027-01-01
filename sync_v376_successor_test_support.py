@@ -2625,8 +2625,27 @@ def preserve_reviewed_v642_ui_scope(visible, source, head="HEAD", *, prior_head=
     try:
         if proof_path.is_symlink() or target.is_symlink() or _read(proof_path) != V642_UI_PROOF:
             return visible
-        if hashlib.sha256(target.read_bytes()).hexdigest() != V642_UI_PROOF["reviewed_sha256"]:
-            return visible
+        live = target.read_bytes()
+        if hashlib.sha256(live).hexdigest() != V642_UI_PROOF["reviewed_sha256"]:
+            # Only the direct V642 base can delegate to the V1006 proof chain.
+            if source != V642_UI_PROOF["base_commit"] or prior_head is not None:
+                return visible
+            from execution.tests.test_market_identity_successor_v1006 import (
+                BASE, PINS, validate_v1006_market,
+            )
+            if PINS[relative]["baseline_sha256"] != V642_UI_PROOF["reviewed_sha256"]:
+                return visible
+            if _git_validation_run(["git", "merge-base", "--is-ancestor",
+                                    V642_UI_PROOF["candidate_commit"], BASE],
+                                   cwd=ROOT, capture_output=True, check=False).returncode:
+                return visible
+            if _git_validation_output(["git", "show", f"HEAD:{relative}"], cwd=ROOT) != live:
+                return visible
+            try:
+                if not validate_v1006_market(relative):
+                    return visible
+            except (AssertionError, ImportError):
+                return visible
         base, candidate = V642_UI_PROOF["base_commit"], V642_UI_PROOF["candidate_commit"]
         for ancestor, descendant in ((base, candidate), (candidate, "HEAD")):
             rc = _git_validation_run(["git", "merge-base", "--is-ancestor", ancestor, descendant],

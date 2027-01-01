@@ -23,3 +23,21 @@ class WorkspaceSyncScopeTests(unittest.TestCase):
             with self.subTest(name=name),patch.object(Path,'read_bytes',changed):
                 with self.assertRaises(AssertionError):
                     reviewed_workspace_scope_v1018(['index.html'])
+
+    def test_scheduler_migration_preserves_unknown_paths_and_rechecks_live_bytes(self):
+        from execution import tablet_tool_recovery_successor_20261127 as proof
+        name = 'TABLET_SCHEDULED_UPDATE.sh'
+        paths = [name, 'unknown.py']
+        for source in (
+            '6bdfd15d5f71ad3dfe7c13f77936c7d78f866312',
+            '411e410a35786a565501515886b32c66401af902',
+            '2d8039a46a92784ea1286ff22711836b0121746e',
+            'e5875ab638db531dbc805fa2967c236840afdfe9',
+        ):
+            with self.subTest(source=source):
+                self.assertEqual({name}, reviewed_workspace_scope_v1018(paths, source=source))
+                with patch.object(proof, 'live_bytes', return_value=b'changed'):
+                    with self.assertRaises(AssertionError):
+                        reviewed_workspace_scope_v1018(paths, source=source)
+        for source in (None, '0' * 40, 'HEAD'):
+            self.assertEqual(set(), reviewed_workspace_scope_v1018(paths, source=source))
