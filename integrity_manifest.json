@@ -3992,8 +3992,8 @@
       "bytes": 2145
     },
     "execution/tests/test_installer_ignore_runtime_20261124.py": {
-      "sha256": "92f4b8eb89ee41ed14ac0727f949d87697f3df1c24ddedd38d3f3692996e752a",
-      "bytes": 3228
+      "sha256": "9da810a42b7fa55a800165a34b0894946c915dc2a4ce451409fba5aa50a72bea",
+      "bytes": 4570
     },
     "execution/tests/test_installer_ignore_successor.py": {
       "sha256": "a06a812a32ef543d05d7afd31132b77b3951254a360d32cd3d96673008e2461e",
