@@ -40,6 +40,10 @@ def routes(root, sha):
                           parse_constant=reject_nonstandard_json)
     if (not isinstance(contract, dict) or contract.get("repository") != "skdms24/TCG"
             or contract.get("remote_root") != DRIVE
+            or contract.get("folders") != {
+                "inbound": "to_tablet", "receipts": "receipts",
+                "last_good": "last_good", "quarantine": "quarantine",
+            }
             or contract.get("transport") != "google_drive"):
         raise ValueError("contract")
     checks = {

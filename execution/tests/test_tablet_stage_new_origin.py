@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -31,9 +32,26 @@ class StageTests(unittest.TestCase):
             (self.repo / name).write_text('OFFICIAL_HTTPS="' + stage.URL + '"\n')
         for name in ("TABLET_GDRIVE_SYNC_INSTALL.sh", "tablet_gdrive_sync.py"):
             (self.repo / name).write_bytes((Path(__file__).resolve().parents[2] / name).read_bytes())
-        (self.repo / "TABLET_GDRIVE_SYNC_CONTRACT.json").write_text(json.dumps(dict(
-            repository="skdms24/TCG", remote_root=stage.DRIVE, transport="google_drive")))
+        self.contract = self.repo / "TABLET_GDRIVE_SYNC_CONTRACT.json"
+        self.contract.write_bytes((Path(__file__).resolve().parents[2] / self.contract.name).read_bytes())
         self.commit()
+
+    def test_missing_folders(self):
+        contract = json.loads(self.contract.read_text())
+        del contract["folders"]
+        self.contract.write_text(json.dumps(contract))
+        self.commit()
+        self.assertEqual(self.prepare()["status"], "HOLD")
+
+    def test_wrong_folder(self):
+        original = self.contract.read_text()
+        for key in ("inbound", "receipts", "last_good", "quarantine"):
+            with self.subTest(key=key):
+                contract = json.loads(original)
+                contract["folders"][key] = "legacy"
+                self.contract.write_text(json.dumps(contract))
+                self.commit()
+                self.assertEqual(self.prepare()["status"], "HOLD")
 
     def git(self, *args):
         return subprocess.check_output(["git", "-C", str(self.repo), *args],
@@ -111,3 +129,28 @@ class StageTests(unittest.TestCase):
                 self.commit()
                 self.assertEqual(self.prepare()["status"], "HOLD")
                 path.write_text(old)
+
+    # Test actual stage() and routes() using the native fixture. Only remote fetch is redirected.
+    def run_stage(self, **overrides):
+        self.git('remote','add','origin',stage.URL)
+        def fetch(folder):
+            env={k:v for k,v in os.environ.items() if not k.startswith('GIT_')}
+            subprocess.run(['git','-C',str(folder),'fetch','-q',str(self.repo),
+                            'refs/heads/main:refs/remotes/origin/main'],env=env,check=True)
+        with patch.object(stage,'inside_checkout',return_value=False),patch.object(stage,'fetch_main',side_effect=fetch),patch.dict(os.environ,overrides):
+            result=stage.stage(self.parent,self.sha,self.tree)
+        self.assertFalse(result['activation_authorized'])
+        self.assertFalse(result['physical_tablet_verified'])
+        return result
+    def test_stage_redirect(self):
+        r=self.run_stage(GIT_DIR=str(self.repo/'.git'),GIT_WORK_TREE=str(self.repo))
+        self.assertEqual('HOLD',r['status'],r)
+        self.assertEqual([self.repo],list(self.parent.iterdir()))
+    def test_stage_empty_override(self):
+        r=self.run_stage(GIT_NAMESPACE='')
+        self.assertEqual('HOLD',r['status'],r)
+        self.assertEqual([self.repo],list(self.parent.iterdir()))
+    def test_stage_clean_candidate(self):
+        r=self.run_stage()
+        self.assertEqual('STAGED_INSTALL_HOLD',r['status'],r)
+        self.assertEqual(self.sha,stage.git(Path(r['directory']),'rev-parse','HEAD'))

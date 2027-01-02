@@ -1,5 +1,6 @@
 """Hourly bounded diagnostics from the existing Termux supervisor. Never read photos."""
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -61,6 +62,14 @@ def snapshot(directory, result, now):
 
 def delivery_enabled(repo):
     # Respect main cloud-off. A leftover rclone account alone grants no permission.
+    # git -C is not a repository boundary when inherited identity overrides exist.
+    # Never redirect diagnostic delivery to a different repository's origin.
+    if any(name in os.environ for name in (
+            "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
+            "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+            "GIT_IMPLICIT_WORK_TREE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE",
+            "GIT_PREFIX", "GIT_SHALLOW_FILE", "GIT_NAMESPACE")):
+        return False
     expected = (f"0 8,20 * * * cd '{repo}' && bash '{repo}/TABLET_GDRIVE_SYNC.sh' >> "
                 f"'{Path.home()}/.local/state/tcg-grader/gdrive-sync-skdms24-TCG/cron.log' 2>&1")
     current = subprocess.check_output(['crontab','-l'], text=True, timeout=3,

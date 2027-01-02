@@ -164,7 +164,18 @@ def _diagnostic_cutover(candidate, name, original):
     updated = regular(revision, name)
     assert pin(updated) == {'bytes': 6890, 'sha256': 'bfa408a12a39d66f334ca1c1e13237dd72eeea145ab0b2c9949e2dc6ce952ddd'}
     assert manifest(regular(revision, MANIFEST))['files'][name] == pin(updated)
-    return updated
+    # Preserve the migration and bind the environment guard to its exact V64 input.
+    baseline = "22cba3767b66590a63c2e8288fc8035bcf133989"
+    git("merge-base", "--is-ancestor", revision, baseline)
+    git("merge-base", "--is-ancestor", baseline, "HEAD")
+    assert regular(baseline, name) == updated
+    assert manifest(regular(baseline, MANIFEST))["files"][name] == pin(updated)
+    guarded = regular("HEAD", name)
+    assert pin(guarded) == {
+        "bytes": 7418,
+        "sha256": "9d99e55fe098e7304a1f4588ef8c4ae62727682b3952d2f2f718a35b8a495246",
+    }
+    return guarded
 
 
 @head_validation_request(share_objects=True)

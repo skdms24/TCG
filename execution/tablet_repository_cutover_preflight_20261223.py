@@ -74,6 +74,18 @@ def inspect(root: Path, *, expected_head: str, base: str = MIGRATION_BASE) -> di
     if not all(SHA40.fullmatch(x) for x in (expected_head, base)):
         out["reason"] = "INVALID_EXACT_SHA"
         return out
+    # A separate checkout must be the repository actually inspected. Git's
+    # inherited per-repository overrides can redirect even a -C invocation.
+    # Do not sanitize user config and silently accept an ambiguous origin.
+    identity_overrides = (
+        "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_IMPLICIT_WORK_TREE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE",
+        "GIT_PREFIX", "GIT_SHALLOW_FILE", "GIT_NAMESPACE",
+    )
+    if any(key in os.environ for key in identity_overrides):
+        out["reason"] = "AMBIGUOUS_GIT_REPOSITORY_CONTEXT"
+        return out
     try:
         disk = _text(root, "rev-parse", "--verify", "HEAD")
         out["candidate_head"] = disk

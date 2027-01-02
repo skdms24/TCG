@@ -5,7 +5,10 @@ Exit 0 permits review only. Never install packages or authorize a rollout.
 """
 from __future__ import annotations
 
-from importlib import metadata
+import base64
+import hashlib
+from importlib import metadata, util
+from importlib.machinery import EXTENSION_SUFFIXES
 import io
 import json
 from pathlib import Path
@@ -29,12 +32,59 @@ def policy(version):
     return "REQUIRES_AUDIT"
 
 
+def _verified_files(dist):
+    """Check critical files against local RECORD, not a proof of publisher identity."""
+    required = {"__init__.py", "_version.py", "Image.py", "ImageOps.py",
+                "JpegImagePlugin.py", "PngImagePlugin.py"}
+    native = {"_imaging" + suffix for suffix in EXTENSION_SUFFIXES}
+    paths = {}
+    for entry in dist.files or ():
+        name = entry.name
+        if name not in required | native or str(entry) != "PIL/" + name:
+            continue
+        key = "_imaging" if name in native else name
+        path = Path(dist.locate_file(entry))
+        if (key in paths or path.is_symlink() or not path.is_file()
+                or not entry.hash or entry.hash.mode != "sha256"
+                or path.stat().st_size != entry.size):
+            raise ValueError("invalid Pillow installation record")
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if base64.urlsafe_b64encode(digest.digest()).rstrip(b"=").decode() != entry.hash.value:
+            raise ValueError("Pillow file digest mismatch")
+        paths[key] = path.resolve(strict=True)
+    if set(paths) != required | {"_imaging"}:
+        raise ValueError("incomplete Pillow installation record")
+    return paths
+
+
+def _origin(name, expected):
+    spec = util.find_spec(name)
+    if spec is None or not spec.origin or Path(spec.origin).resolve(strict=True) != expected:
+        raise ValueError("Pillow import location mismatch")
+    if name in sys.modules and Path(sys.modules[name].__file__).resolve(strict=True) != expected:
+        raise ValueError("Pillow loaded module mismatch")
+
+
 def installed():
     import safe_runtime  # noqa: F401  # establish the application's ImageMath policy
+    distributions = list(metadata.distributions(name="Pillow"))
+    if len(distributions) != 1:
+        raise ValueError("missing or ambiguous Pillow distribution")
+    dist = distributions[0]
+    paths = _verified_files(dist)
+    _origin("PIL", paths["__init__.py"])
+    import PIL
+    if [Path(p).resolve(strict=True) for p in PIL.__path__] != [paths["__init__.py"].parent]:
+        raise ValueError("unexpected Pillow package search path")
+    for key, path in paths.items():
+        if key != "__init__.py":
+            _origin("PIL." + key.removesuffix(".py"), path)
     from PIL import Image, ImageOps, __version__
 
-    versions = [d.version for d in metadata.distributions(name="Pillow")]
-    if versions != [__version__] or Image.core.PILLOW_VERSION != __version__:
+    if dist.version != __version__ or Image.core.PILLOW_VERSION != __version__:
         raise ValueError("metadata/native disagreement")
     if any(sys.modules.get(name, False) is not None
            for name in ("PIL.ImageMath", "PIL._imagingmath")):
@@ -47,6 +97,10 @@ def installed():
                 restored.load()
                 if restored.format != fmt or ImageOps.exif_transpose(restored).size != src.size:
                     raise ValueError("image round trip failed")
+    for key, path in paths.items():
+        name = "PIL" if key == "__init__.py" else "PIL." + key.removesuffix(".py")
+        if name in sys.modules:
+            _origin(name, path)
     return __version__
 
 
@@ -55,13 +109,21 @@ def assess(code, data):
         return {"status": "AUDIT_INVALID"}
     versions = []
     findings = []
+    seen = set()
     for row in data["dependencies"]:
         if (not isinstance(row, dict) or "skip_reason" in row
                 or not isinstance(row.get("name"), str) or not row["name"]
                 or not isinstance(row.get("version"), str) or not row["version"]
                 or not isinstance(row.get("vulns"), list)):
             return {"status": "AUDIT_INCOMPLETE"}
-        if row["name"].lower() == "pillow":
+        if (not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?", row["name"])
+                or not re.fullmatch(r"[!-~]+", row["version"])):
+            return {"status": "AUDIT_INVALID"}
+        name = re.sub(r"[-_.]+", "-", row["name"].lower())
+        if name in seen:
+            return {"status": "AUDIT_DUPLICATE_PACKAGE"}
+        seen.add(name)
+        if name == "pillow":
             versions.append(row["version"])
         for issue in row["vulns"]:
             if not isinstance(issue, dict) or not isinstance(issue.get("id"), str) or not issue["id"]:
@@ -86,9 +148,21 @@ def audit():
             [sys.executable, "-I", "-m", "pip_audit", "--strict", "--progress-spinner",
              "off", "--format", "json", "-r", "requirements.txt"],
             cwd=ROOT, timeout=180, capture_output=True, check=False)
-        return assess(proc.returncode, json.loads(proc.stdout))
-    except (OSError, subprocess.SubprocessError, ValueError):
+    except subprocess.TimeoutExpired:
+        return {"status": "AUDIT_TIMEOUT"}
+    except (OSError, subprocess.SubprocessError):
         return {"status": "AUDIT_UNAVAILABLE"}
+    if not proc.stdout or not proc.stdout.strip():
+        if proc.returncode and (proc.stderr or b"").strip().endswith(b": No module named pip_audit"):
+            return {"status": "AUDIT_UNAVAILABLE"}
+        return {"status": "AUDIT_FAILED" if proc.returncode else "AUDIT_EMPTY"}
+    try:
+        from safe_runtime import reject_nonstandard_json, unique_json_object
+        data = json.loads(proc.stdout, object_pairs_hook=unique_json_object,
+                          parse_constant=reject_nonstandard_json)
+    except (ValueError, TypeError, RuntimeError, ImportError):
+        return {"status": "AUDIT_INVALID"}
+    return assess(proc.returncode, data)
 
 
 def check():
