@@ -88,6 +88,31 @@ class StageTests(unittest.TestCase):
         self.assertFalse((folder / "learning_store.json").exists())
         self.assertEqual((self.repo / "learning_store.json").read_bytes(), b"private")
 
+    def test_nested_directory_cannot_borrow_parent_checkout(self):
+        folder = Path(self.prepare()["directory"])
+        child = folder / "execution"
+        child.mkdir(exist_ok=True)
+        result = stage.review.inspect(child, expected_head=self.sha, base=self.old)
+        self.assertFalse(result["candidate_source_reviewed"])
+        self.assertEqual(result["reason"], "NOT_CHECKOUT_ROOT")
+
+    def test_old_push_origin_is_mixed(self):
+        folder = Path(self.prepare()["directory"])
+        stage.git(folder, "remote", "set-url", "--push", "origin",
+                  "https://github.com/wlghks24/-tcg-grader.git")
+        result = stage.review.inspect(folder, expected_head=self.sha, base=self.old)
+        self.assertFalse(result["candidate_source_reviewed"])
+        self.assertEqual(result["reason"], "ORIGIN_MIX_OR_WRITING_TO_OLD_REPOSITORY_HOLD")
+
+    def test_hidden_checkout_edits_hold(self):
+        folder = Path(self.prepare()["directory"])
+        name = "TABLET_SCHEDULED_UPDATE.sh"
+        stage.git(folder, "update-index", "--assume-unchanged", name)
+        (folder / name).write_text("old updater")
+        result = stage.review.inspect(folder, expected_head=self.sha, base=self.old)
+        self.assertFalse(result["candidate_source_reviewed"])
+        self.assertEqual(result["reason"], "RUNTIME_SOURCE_BYTES_MISMATCH")
+
     def test_wrong_main_or_tree(self):
         for sha, tree in [(self.old, self.tree), (self.sha, "a"*40)]:
             self.assertEqual(self.prepare(sha, tree)["reason"], "MAIN_OR_TREE_MISMATCH")

@@ -87,6 +87,10 @@ def inspect(root: Path, *, expected_head: str, base: str = MIGRATION_BASE) -> di
         out["reason"] = "AMBIGUOUS_GIT_REPOSITORY_CONTEXT"
         return out
     try:
+        root = Path(root).resolve(strict=True)
+        if _line(root, "rev-parse", "--show-toplevel") != str(root):
+            out["reason"] = "NOT_CHECKOUT_ROOT"
+            return out
         disk = _text(root, "rev-parse", "--verify", "HEAD")
         out["candidate_head"] = disk
         out["migration_base"] = base
@@ -98,14 +102,20 @@ def inspect(root: Path, *, expected_head: str, base: str = MIGRATION_BASE) -> di
         # hard-coded label that could confuse old/new at the same SHA.
         origin_raw = _line(root, "config", "--get-all", "remote.origin.url")
         origin_resolved = _line(root, "remote", "get-url", "--all", "origin")
+        push = _line(root, "remote", "get-url", "--push", "--all", "origin")
         literal = _line(root, "ls-remote", "--get-url", NEW_CANONICAL)
         out["canonical_new_origin_local_only"] = (
-            origin_raw in NEW_ORIGINS and origin_raw == origin_resolved and literal == NEW_CANONICAL
+            origin_raw in NEW_ORIGINS and origin_raw == origin_resolved == push and literal == NEW_CANONICAL
         )
         # Target code is reviewed from exact Git blobs, never a mutable overlay.
+        matches = True
         for name in PIN_PATHS:
             old = _git(root, "show", f"{base}:{name}")
             target = _git(root, "show", f"{expected_head}:{name}")
+            runtime = root / name
+            if (runtime.resolve(strict=True) != runtime or not runtime.is_file()
+                    or runtime.stat().st_size != len(target) or runtime.read_bytes() != target):
+                matches = False
             out["source_files"].append({
                 "path": name, "base_sha256": _hash(old), "candidate_sha256": _hash(target),
                 "candidate_new_pin": NEW_REPOSITORY in target,
@@ -121,6 +131,8 @@ def inspect(root: Path, *, expected_head: str, base: str = MIGRATION_BASE) -> di
             out["reason"] = "RUNTIME_SOURCE_PIN_MIGRATION_INCOMPLETE"
         elif dirty:
             out["reason"] = "UNREVIEWED_DIRTY_CANDIDATE"
+        elif not matches:
+            out["reason"] = "RUNTIME_SOURCE_BYTES_MISMATCH"
         else:
             out["candidate_source_reviewed"] = True
             out["reason"] = "STATIC_SOURCE_REVIEW_ONLY_EXTERNAL_GATES_PENDING"

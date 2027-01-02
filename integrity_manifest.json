@@ -3668,8 +3668,8 @@
       "bytes": 3501
     },
     "execution/tablet_repository_cutover_preflight_20261223.py": {
-      "sha256": "40f9389576044b94c4c7a26db9282b80f6323a611936f60defe774142fe698fd",
-      "bytes": 6553
+      "sha256": "2f0bd78927592e8b7477964b63fa7b812945e817241b9cfcc0be455ad0054a13",
+      "bytes": 7178
     },
     "execution/tablet_runtime_handoff.py": {
       "sha256": "2233d189195f9553b95f676e7879e4462cab2f67ed4f97073c77314b0e0a619e",
@@ -4444,8 +4444,8 @@
       "bytes": 7752
     },
     "execution/tests/test_tablet_stage_new_origin.py": {
-      "sha256": "7a2a872c724f11d491664d8b22d9c33b3ece58939f312b20bc9a829fadfdaca5",
-      "bytes": 7582
+      "sha256": "28e4df3bfcf23cd02d732f3c77577c685708fd114d903909e1744885c41e78f2",
+      "bytes": 8936
     },
     "execution/tests/test_tablet_successor_v646.py": {
       "sha256": "65b617142efec764f303c433663d7f489a81fc42f88115bd590fa9cf9ecb394b",
