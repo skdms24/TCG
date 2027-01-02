@@ -19,11 +19,23 @@ import re
 import secrets
 import socket
 import stat
+import sys
 import time
 from typing import Any, BinaryIO
 import urllib.error
 import urllib.parse
 import urllib.request
+
+def _deny_pillow_image_math() -> None:
+    """CVE-2026-137940 containment for TCG processes. No Pillow import required."""
+    # Both the Python facade and native operator module are unused by TCG.
+    # Do not clear already-loaded modules: callers could retain live references.
+    for module in ("PIL.ImageMath", "PIL._imagingmath"):
+        if sys.modules.setdefault(module, None) is not None:
+            raise RuntimeError(f"CVE-2026-137940: {module} loaded before TCG safety checks")
+
+
+_deny_pillow_image_math()
 
 MAX_SAFE_FILE_BYTES = 20_000_000
 

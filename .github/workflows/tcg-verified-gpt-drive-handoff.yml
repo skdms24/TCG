@@ -16,6 +16,7 @@ concurrency:
 jobs:
   handoff:
     if: >-
+      github.repository == 'skdms24/TCG' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&

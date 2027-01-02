@@ -67,7 +67,14 @@ jobs:
                   from execution.installer_lock_successor import validate_android_ignore_successor
                   assert validate_android_ignore_successor(row['reviewed_sha256'])==path
               else:
-                  assert pathlib.Path(path).read_bytes()==new
+                  # Historical fixture remains pinned at amend. Verify the exact
+                  # reviewed origin migration independently in HEAD and on disk.
+                  assert path=='execution/tests/test_tablet_runtime_preserve_ff_v1011.py'
+                  assert hashlib.sha256(new).hexdigest()=='ba65225466ebf983a71ffcf3497bca1687467b540d0571410b2bcb8184f7b5a4'
+                  current=git('show','HEAD:'+path)
+                  assert hashlib.sha256(current).hexdigest()=='ee7cb2d8ce5208c2d22a1c456e67b30e9361ce091e936bd378012040bebf2351'
+                  assert not pathlib.Path(path).is_symlink()
+                  assert pathlib.Path(path).read_bytes()==current
           original_main=git('show',base+':main')
           assert len(original_main)==data['protected_main_bytes']
           assert hashlib.sha256(original_main).hexdigest()==data['protected_main_sha256']

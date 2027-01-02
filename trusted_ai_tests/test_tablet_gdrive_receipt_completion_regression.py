@@ -16,6 +16,27 @@ class ReceiptCompletionRegressionTests(unittest.TestCase):
     MAIN_SHA = "a" * 40
     DIGEST = "d" * 64
 
+    DRIVE_ROOT = "TCG_Grader_Sync/skdms24-TCG"
+    STATE_DIR = "gdrive-sync-skdms24-TCG"
+
+    def _init_repo(self, repo, origin="https://github.com/skdms24/TCG.git"):
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        subprocess.run(["git", "remote", "add", "origin", origin], cwd=repo, check=True)
+
+    def test_retired_drive_or_origin_blocked_before_state_or_transfer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            self._init_repo(repo, "https://github.com/wlghks24/-tcg-grader.git")
+            with mock.patch.object(core.Path, "home", return_value=root), \
+                 mock.patch.object(core, "list_manifests") as listing:
+                with self.assertRaisesRegex(ValueError, "Drive root is not the new"):
+                    perf.sync_once_receipt_fail_closed(repo, "gdrive", "TCG_Grader_Sync")
+                with self.assertRaisesRegex(ValueError, "untrusted git origin"):
+                    perf.sync_once_receipt_fail_closed(repo, "gdrive", self.DRIVE_ROOT)
+                listing.assert_not_called()
+                self.assertFalse((root / ".local").exists())
+
     def _manifest(self):
         return {
             "run_id": self.RUN_ID,
@@ -85,7 +106,7 @@ class ReceiptCompletionRegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo = root / "repo"
-            repo.mkdir()
+            self._init_repo(repo)
             manifest = self._manifest()
             events = []
 
@@ -106,7 +127,7 @@ class ReceiptCompletionRegressionTests(unittest.TestCase):
                      "rclone_upload",
                      side_effect=lambda _remote, _receipt, _path: events.append(("upload", _path)),
                  ):
-                rc = perf.sync_once_receipt_fail_closed(repo, "gdrive", "TCG_Grader_Sync")
+                rc = perf.sync_once_receipt_fail_closed(repo, "gdrive", self.DRIVE_ROOT)
 
             self.assertEqual(rc, 0)
             kinds = [row[0] for row in events]
@@ -118,7 +139,7 @@ class ReceiptCompletionRegressionTests(unittest.TestCase):
             self.assertEqual(receipt_event[2]["file_count"], 17)
             self.assertEqual(len(core.OUTPUTS), 17)
 
-            state = root / ".local" / "state" / "tcg-grader" / "gdrive-sync"
+            state = root / ".local" / "state" / "tcg-grader" / self.STATE_DIR
             receipt = state / "receipts" / f"TABLET_SYNC_RECEIPT_{self.RUN_ID}.json"
             sent = receipt.with_suffix(receipt.suffix + ".sent")
             completed = state / "completed" / self.RUN_ID
@@ -130,7 +151,7 @@ class ReceiptCompletionRegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo = root / "repo"
-            repo.mkdir()
+            self._init_repo(repo)
             manifest = self._manifest()
             events = []
             upload_error = subprocess.CalledProcessError(1, ["rclone", "copyto"])
@@ -149,10 +170,10 @@ class ReceiptCompletionRegressionTests(unittest.TestCase):
                  ), \
                  mock.patch.object(perf.core, "rclone_upload", side_effect=upload_error) as upload:
                 with self.assertRaises(subprocess.CalledProcessError):
-                    perf.sync_once_receipt_fail_closed(repo, "gdrive", "TCG_Grader_Sync")
+                    perf.sync_once_receipt_fail_closed(repo, "gdrive", self.DRIVE_ROOT)
 
             upload.assert_called_once()
-            state = root / ".local" / "state" / "tcg-grader" / "gdrive-sync"
+            state = root / ".local" / "state" / "tcg-grader" / self.STATE_DIR
             receipt = state / "receipts" / f"TABLET_SYNC_RECEIPT_{self.RUN_ID}.json"
             sent = receipt.with_suffix(receipt.suffix + ".sent")
             completed = state / "completed" / self.RUN_ID
@@ -165,7 +186,7 @@ class ReceiptCompletionRegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo = root / "repo"
-            repo.mkdir()
+            self._init_repo(repo)
             manifest = self._manifest()
             events = []
             apply_error = RuntimeError("apply exploded")
@@ -187,7 +208,7 @@ class ReceiptCompletionRegressionTests(unittest.TestCase):
                  ), \
                  mock.patch.object(perf.core, "rclone_upload", side_effect=upload_error) as upload:
                 with self.assertRaisesRegex(RuntimeError, "^apply exploded$"):
-                    perf.sync_once_receipt_fail_closed(repo, "gdrive", "TCG_Grader_Sync")
+                    perf.sync_once_receipt_fail_closed(repo, "gdrive", self.DRIVE_ROOT)
 
             restore.assert_called_once()
             upload.assert_called_once()
@@ -195,7 +216,7 @@ class ReceiptCompletionRegressionTests(unittest.TestCase):
             self.assertEqual(events[0][1], "FAILED_ROLLED_BACK")
             self.assertIn("RuntimeError: apply exploded", events[0][2]["error"])
 
-            state = root / ".local" / "state" / "tcg-grader" / "gdrive-sync"
+            state = root / ".local" / "state" / "tcg-grader" / self.STATE_DIR
             receipt = state / "receipts" / f"TABLET_SYNC_RECEIPT_{self.RUN_ID}.json"
             sent = receipt.with_suffix(receipt.suffix + ".sent")
             completed = state / "completed" / self.RUN_ID

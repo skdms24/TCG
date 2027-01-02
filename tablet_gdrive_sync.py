@@ -5,6 +5,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -16,10 +17,11 @@ import tempfile
 import time
 import urllib.request
 
-REPO = "wlghks24/-tcg-grader"
+REPO = "skdms24/TCG"
 SCHEMA = "1.0-tcg-tablet-drive-sync"
 DEFAULT_REMOTE = "gdrive"
-DEFAULT_REMOTE_ROOT = "TCG_Grader_Sync"
+DEFAULT_REMOTE_ROOT = "TCG_Grader_Sync/skdms24-TCG"
+STATE_GENERATION = "gdrive-sync-skdms24-TCG"
 OUTPUTS = tuple(
     "releases.json promo_events.json supplementary_candidates.json "
     "social_event_candidates.json purchase_signals.json social_stock_signals.json "
@@ -42,6 +44,15 @@ def _reject_nonstandard_json(value: str) -> None:
     raise ValueError(f"non-standard JSON number blocked: {value}")
 
 
+def _finite_json_float(value: str) -> float:
+    # parse_constant rejects NaN/Infinity literals, but numeric exponent
+    # overflow also becomes infinity in Python's default float parser.
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError("non-finite JSON exponent blocked")
+    return result
+
+
 def _unique_json_object(pairs):
     result = {}
     for key, value in pairs:
@@ -58,6 +69,7 @@ def strict_json_loads(raw):
         return json.loads(
             raw,
             parse_constant=_reject_nonstandard_json,
+            parse_float=_finite_json_float,
             object_pairs_hook=_unique_json_object,
         )
     except RecursionError as exc:
@@ -102,6 +114,27 @@ def safe_remote_root(value: str) -> str:
     if any(not part or part in {".", ".."} for part in parts):
         raise ValueError("invalid Google Drive remote root")
     return "/".join(parts)
+
+def require_generation_root(value: str) -> str:
+    """Never read, publish or prune the old account's live Drive queue."""
+    root = safe_remote_root(value)
+    if root != DEFAULT_REMOTE_ROOT:
+        raise ValueError("HOLD: Drive root is not the new repository generation")
+    return root
+
+
+def state_root() -> Path:
+    return Path.home() / ".local" / "state" / "tcg-grader" / STATE_GENERATION
+
+
+def validate_git_origin(origin: str) -> None:
+    if origin not in {
+        f"https://github.com/{REPO}",
+        f"https://github.com/{REPO}.git",
+        f"git@github.com:{REPO}.git",
+    }:
+        raise ValueError("untrusted git origin")
+
 
 def load_manifest(path: Path) -> dict:
     raw = path.read_bytes()
@@ -165,6 +198,7 @@ def load_manifest(path: Path) -> dict:
     return data
 
 def list_manifests(remote: str, remote_root: str) -> list[str]:
+    remote_root = require_generation_root(remote_root)
     target = f"{remote}:{remote_root}/to_tablet"
     out = run(
         ["rclone", "lsf", target, "--files-only", "--include", "manifest_*.json"],
@@ -188,13 +222,7 @@ def ensure_exact_main(repo: Path, expected_sha: str) -> None:
     if not (repo / ".git").exists():
         raise ValueError("TCG repository not found")
     origin = run(["git", "remote", "get-url", "origin"], cwd=repo, capture=True)
-    ok = origin.rstrip("/") in {
-        "https://github.com/wlghks24/-tcg-grader",
-        "https://github.com/wlghks24/-tcg-grader.git",
-        "git@github.com:wlghks24/-tcg-grader.git",
-    }
-    if not ok:
-        raise ValueError("untrusted git origin")
+    validate_git_origin(origin)
     head = run(["git", "rev-parse", "HEAD"], cwd=repo, capture=True)
     if head == expected_sha:
         return
@@ -416,6 +444,7 @@ def write_receipt(state: Path, manifest: dict, status: str, details: dict) -> Pa
     return path
 
 def flush_pending_receipts(remote: str, remote_root: str, state: Path) -> None:
+    remote_root = require_generation_root(remote_root)
     folder = state / "receipts"
     if not folder.exists():
         return
@@ -431,8 +460,9 @@ def flush_pending_receipts(remote: str, remote_root: str, state: Path) -> None:
 
 def sync_once(repo: Path, remote: str, remote_root: str) -> int:
     remote = safe_remote_name(remote)
-    remote_root = safe_remote_root(remote_root)
-    state = Path.home() / ".local" / "state" / "tcg-grader" / "gdrive-sync"
+    remote_root = require_generation_root(remote_root)
+    validate_git_origin(run(["git", "remote", "get-url", "origin"], cwd=repo, capture=True))
+    state = state_root()
     state.mkdir(parents=True, exist_ok=True)
     lock = state / "sync.lock"
     try:
@@ -528,10 +558,10 @@ def main() -> int:
     p.add_argument("--remote-root", default=os.environ.get("TCG_GDRIVE_ROOT", DEFAULT_REMOTE_ROOT))
     p.add_argument("--repo", default=os.environ.get("TCG_REPO_DIR"))
     args = p.parse_args()
-    remote = safe_remote_name(args.remote)
-    remote_root = safe_remote_root(args.remote_root)
     repo = Path(args.repo).expanduser().resolve() if args.repo else Path(__file__).resolve().parent
     try:
+        remote = safe_remote_name(args.remote)
+        remote_root = require_generation_root(args.remote_root)
         return sync_once(repo, remote, remote_root)
     except subprocess.TimeoutExpired as exc:
         print(f"[DEFERRED] timeout: {exc}", file=sys.stderr)

@@ -97,4 +97,15 @@ class InstallerSuccessorTests(unittest.TestCase):
             with self.assertRaises(AssertionError): self.verify()
             self.assertIn(m.INSTALLER,self.scope())
 
+class AndroidCutoverTests(unittest.TestCase):
+    def test_exact_migration_and_head_drift(self):
+        from unittest.mock import patch
+        self.assertEqual(m.validate_installer_lock_successor(m.BASE_DIGEST), m.INSTALLER)
+        original = m.blob
+        def changed(root, rev, path=m.INSTALLER):
+            return original(root, rev, path) + (b'x' if rev == 'HEAD' and path == m.ANDROID else b'')
+        with patch.object(m, 'blob', side_effect=changed), self.assertRaises(AssertionError):
+            m.validate_installer_lock_successor(m.BASE_DIGEST)
+
+
 if __name__=='__main__': unittest.main()

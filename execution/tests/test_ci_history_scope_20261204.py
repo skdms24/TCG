@@ -62,5 +62,27 @@ class HistoryScopeTests(unittest.TestCase):
             self.assertEqual([NAME], proof.preserve_history_checkout_scope([NAME], SOURCE))
 
 
+    def test_v63_rejects_mixed_history_and_live_tamper(self):
+        path = "execution/workspace_review_successor_v1018.py"
+        parent = "4cf5b8b363180363d79a92720240bb6ffbe4e0e2"
+        candidate = "826cfdc29b01e5c211a08db3943b04dd4d70c5db"
+        git = proof.git
+        data = git("show", candidate + ":" + path)
+        proof._verify_v63_workspace(path, data)
+        for other in (git("show", parent + ":" + path), data + b" "):
+            with self.assertRaises(AssertionError):
+                proof._verify_v63_workspace(path, other)
+        for target in (("log", "-1", "--format=%P %T", candidate),
+                       ("show", parent + ":" + path), ("show", candidate + ":" + path),
+                       ("ls-tree", "-z", "HEAD", "--", path),
+                       ("show", candidate + ":integrity_manifest.json")):
+            def changed(*args):
+                output = git(*args)
+                return output + b"x" if args == target else output
+            with self.subTest(target=target), patch.object(proof, "git", changed):
+                with self.assertRaises((AssertionError, ValueError)):
+                    proof._verify_v63_workspace(path, data)
+
+
 if __name__ == '__main__':
     unittest.main()

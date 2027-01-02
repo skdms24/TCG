@@ -10,7 +10,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 UPDATER = ROOT / "ANDROID_UPDATE_AND_START.sh"
-OFFICIAL = "https://github.com/wlghks24/-tcg-grader.git"
+OFFICIAL = "https://github.com/skdms24/TCG.git"
 
 
 def git(*args: str, cwd: Path | None = None) -> str:
@@ -39,17 +39,15 @@ class SafeRuntimeFastForwardV1011(unittest.TestCase):
         git("clone", str(self.remote), str(self.device))
         git("config", "user.name", "V1011 Local", cwd=self.device)
         git("config", "user.email", "local@example.invalid", cwd=self.device)
+        git("remote", "set-url", "origin", OFFICIAL, cwd=self.device)
         self.real_git = shutil.which("git")
         self.bin = home / "bin"
         self.bin.mkdir()
         shim = self.bin / "git"
         shim.write_text(
             '#!/bin/sh\n'
-            'if [ "$1" = remote ] && [ "$2" = get-url ]; then\n'
-            '  echo "https://github.com/wlghks24/-tcg-grader.git"\n'
-            '  exit 0\n'
-            'fi\n'
-            'if [ "$1" = fetch ] && [ "$2" = "https://github.com/wlghks24/-tcg-grader.git" ]; then\n'
+            'if [ "$1" = fetch ]; then\n'
+            '  [ "$2" = "$TEST_OFFICIAL" ] || exit 97\n'
             '  shift; shift\n'
             '  exec "$REAL_GIT" fetch "$TEST_REMOTE" "$@"\n'
             'fi\n'
@@ -61,6 +59,7 @@ class SafeRuntimeFastForwardV1011(unittest.TestCase):
             PATH=str(self.bin) + os.pathsep + os.environ.get("PATH", ""),
             REAL_GIT=self.real_git,
             TEST_REMOTE=str(self.remote),
+            TEST_OFFICIAL=OFFICIAL,
             TCG_UPDATE_ONLY="1",
             TMPDIR=str(home),
         )
@@ -77,6 +76,16 @@ class SafeRuntimeFastForwardV1011(unittest.TestCase):
                                 capture_output=True, text=True, timeout=45)
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         return result.stdout + result.stderr
+
+    def test_old_origin_stops_before_fetch(self):
+        git("remote", "set-url", "origin", "https://github.com/wlghks24/-tcg-grader.git", cwd=self.device)
+        before = git("rev-parse", "HEAD", cwd=self.device)
+        self.remote_commit("code.txt", "v2\n")
+        result = subprocess.run(["bash", "ANDROID_UPDATE_AND_START.sh"], cwd=self.device,
+                                env=self.env, capture_output=True, text=True, timeout=45)
+        self.assertEqual(12, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(before, git("rev-parse", "HEAD", cwd=self.device))
+        self.assertEqual(before, git("rev-parse", "origin/main", cwd=self.device))
 
     def test_code_only_fast_forward_preserves_dirty_learning_bytes(self):
         original = b'{"learned":321,"manual_grade":"keep"}\n'

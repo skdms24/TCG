@@ -17,10 +17,10 @@ import sys
 import tempfile
 import uuid
 
-OFFICIAL = "https://github.com/wlghks24/-tcg-grader.git"
+OFFICIAL = "https://github.com/skdms24/TCG.git"
 ORIGINS = {OFFICIAL, OFFICIAL.removesuffix('.git'),
-           'git@github.com:wlghks24/-tcg-grader.git',
-           'ssh://git@github.com/wlghks24/-tcg-grader.git'}
+           'git@github.com:skdms24/TCG.git',
+           'ssh://git@github.com/skdms24/TCG.git'}
 SOURCE_PATHS = frozenset('''TABLET_SCHEDULED_UPDATE.sh event_collection_hardening_v140.py
 feature_category_nav.css index.html multi_route_event_discovery.py social_event_discovery.py
 sw.js tablet_autonomous_evolution_v382.py tablet_runtime_manifest.py tcg_local_collection_v505.js
@@ -93,6 +93,15 @@ def git(repo: Path, *args: str, timeout: int = 120) -> str:
     run = subprocess.run(['git', '-C', str(repo), *args], capture_output=True,
                          timeout=timeout, check=True)
     return run.stdout.decode('utf-8', errors='strict').rstrip('\n')
+
+
+def exact_git_line(repo: Path, *args: str, timeout: int = 35) -> str:
+    run = subprocess.run(['git', '-C', str(repo), *args], capture_output=True,
+                         timeout=timeout, check=True)
+    value = run.stdout.decode('utf-8', errors='strict')
+    if value.count('\n') != 1 or not value.endswith('\n'):
+        raise Hold('INVALID_SINGLE_GIT_LINE')
+    return value[:-1]
 
 
 def digest(path: Path) -> str:
@@ -203,7 +212,10 @@ def repair(repo: Path, backup_root: Path, *, apply: bool = False) -> dict:
     if repo.is_symlink() or not (repo / '.git').is_dir() or (repo / '.git').is_symlink():
         raise Hold('REGULAR_GIT_CHECKOUT_REQUIRED')
     repo = repo.resolve()
-    if git(repo, 'remote', 'get-url', 'origin') not in ORIGINS:
+    raw_origin = exact_git_line(repo, 'config', '--get-all', 'remote.origin.url')
+    if (raw_origin not in ORIGINS
+            or exact_git_line(repo, 'remote', 'get-url', '--all', 'origin') != raw_origin
+            or exact_git_line(repo, 'ls-remote', '--get-url', OFFICIAL) != OFFICIAL):
         raise Hold('OFFICIAL_ORIGIN_REQUIRED')
     if git(repo, 'branch', '--show-current') != 'main':
         raise Hold('MAIN_BRANCH_REQUIRED')
@@ -221,6 +233,11 @@ def repair(repo: Path, backup_root: Path, *, apply: bool = False) -> dict:
                   source_edits_auto_reapplied=False, physical_tablet_verified=False)
     if not apply:
         return result
+    # A cached origin/main can outlive a remote rename. Never apply a cached
+    # old-repository target just because its SHA is present locally.
+    live = exact_git_line(repo, 'ls-remote', '--exit-code', '--heads', OFFICIAL, 'refs/heads/main')
+    if live != target + '\trefs/heads/main':
+        raise Hold('EXACT_NEW_MAIN_READBACK_REQUIRED')
     if backup_root.resolve().is_relative_to(repo):
         raise Hold('BACKUP_MUST_BE_OUTSIDE_CHECKOUT')
     sizes = git(repo, 'ls-tree', '-r', '-l', target).splitlines()

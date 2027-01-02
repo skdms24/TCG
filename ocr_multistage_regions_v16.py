@@ -15,6 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable
 
+import safe_runtime  # noqa: F401  # Block Pillow ImageMath on standalone imports.
+
 from PIL import Image, ImageFilter, ImageOps
 
 STAGE_REGION_COUNTS = {1: 1, 2: 4, 3: 8}

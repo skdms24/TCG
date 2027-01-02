@@ -12,6 +12,8 @@ import math
 import time
 from urllib.parse import quote
 
+import safe_runtime  # noqa: F401  # Block Pillow ImageMath on standalone imports.
+
 import tablet_image_library_v1 as library
 from execution.tablet_catalog_bridge import REGIONS, KINDS, card_variant_gap, variant_fields, safe_url
 

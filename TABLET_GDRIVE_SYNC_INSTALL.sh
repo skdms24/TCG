@@ -4,8 +4,12 @@ set -euo pipefail
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd)"
 REPO="${TCG_REPO_DIR:-$SCRIPT_DIR}"
 REMOTE="${TCG_GDRIVE_REMOTE:-gdrive}"
-REMOTE_ROOT="${TCG_GDRIVE_ROOT:-TCG_Grader_Sync}"
-STATE="$HOME/.local/state/tcg-grader/gdrive-sync"
+REMOTE_ROOT="${TCG_GDRIVE_ROOT:-TCG_Grader_Sync/skdms24-TCG}"
+STATE="$HOME/.local/state/tcg-grader/gdrive-sync-skdms24-TCG"
+if [ "$REMOTE_ROOT" != "TCG_Grader_Sync/skdms24-TCG" ]; then
+  echo "[HOLD] 기존 Drive 자료 폴더 재사용 금지" >&2
+  exit 4
+fi
 BOOT_DIR="$HOME/.termux/boot"
 BOOT_RECOVERY_FILE="$BOOT_DIR/00_TCG_GDRIVE_RECOVERY.sh"
 BOOT_CRON_FILE="$BOOT_DIR/TCG_GDRIVE_SYNC_BOOT.sh"
@@ -18,6 +22,11 @@ for cmd in python git curl; do
     pkg install -y "$cmd"
   fi
 done
+# Repo switch and old recovery must complete before cron/boot/state changes.
+if ! python -c 'import pathlib,tablet_gdrive_sync as c,tablet_gdrive_sync_hardening as h; c.validate_git_origin(c.run(["git","remote","get-url","origin"],cwd=pathlib.Path.cwd(),capture=True)); h._require_legacy_quiescent()'; then
+  echo "[HOLD] 새 저장소 origin 및 이전 Drive 복구 상태 검증 실패" >&2
+  exit 4
+fi
 if ! command -v rclone >/dev/null 2>&1; then
   echo "[설치] rclone"
   pkg install -y rclone

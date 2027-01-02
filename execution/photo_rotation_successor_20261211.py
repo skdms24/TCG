@@ -131,6 +131,8 @@ def reviewed_rotation_paths(paths, *, source):
         expected["files"][path] = pin(after)
         if path == COLLECTOR:
             after = regular(CAPACITY, path)
+        if path == "execution/tablet_image_collection_policy.py":
+            after = guarded_image_source(path, after)
         assert regular("HEAD", path) == live(path) == after, f"unreviewed rotation bytes: {path}"
         assert current[path] == pin(after), f"unreviewed rotation manifest: {path}"
     assert manifest(regular(CANDIDATE, MANIFEST)) == expected, "unreviewed rotation manifest delta"
@@ -145,6 +147,35 @@ BEFORE_SUPERVISOR = frozenset((
     '627e4727eae2b69ee4a96e3671928282eaffe849',
     '3345fb845217d2d331b4feb80180c6a1ac9dfc12',
 ))
+
+
+def _diagnostic_cutover(candidate, name, original):
+    """Bind only the reviewed repository migration, preserving the original proof."""
+    parent = '854f5fd7c1799d38e96b308c377cd6dc5fd7925c'
+    revision = 'f94ca5a24cecf2127d78f0ca934b3435261faea7'
+    tree = '2d974cfa128ee0ce37ce3a1890464be3deee628f'
+    assert name == 'execution/tablet_diagnostic_summary.py'
+    git('merge-base', '--is-ancestor', candidate, parent)
+    git('merge-base', '--is-ancestor', revision, 'HEAD')
+    assert git('rev-list', '--parents', '-n1', revision).decode().split() == [revision, parent]
+    assert git('rev-parse', revision + '^{tree}').decode().strip() == tree
+    assert regular(parent, name) == original
+    assert manifest(regular(parent, MANIFEST))['files'][name] == pin(original)
+    updated = regular(revision, name)
+    assert pin(updated) == {'bytes': 6890, 'sha256': 'bfa408a12a39d66f334ca1c1e13237dd72eeea145ab0b2c9949e2dc6ce952ddd'}
+    assert manifest(regular(revision, MANIFEST))['files'][name] == pin(updated)
+    # Preserve the migration and bind the environment guard to its exact V64 input.
+    baseline = "22cba3767b66590a63c2e8288fc8035bcf133989"
+    git("merge-base", "--is-ancestor", revision, baseline)
+    git("merge-base", "--is-ancestor", baseline, "HEAD")
+    assert regular(baseline, name) == updated
+    assert manifest(regular(baseline, MANIFEST))["files"][name] == pin(updated)
+    guarded = regular("HEAD", name)
+    assert pin(guarded) == {
+        "bytes": 7418,
+        "sha256": "9d99e55fe098e7304a1f4588ef8c4ae62727682b3952d2f2f718a35b8a495246",
+    }
+    return guarded
 
 
 @head_validation_request(share_objects=True)
@@ -166,8 +197,32 @@ def validate_diagnostics(source):
     entries = manifest(current)['files']
     for name in DIAGNOSTICS:
         data = regular(candidate,name)
+        expected['files'][name] = pin(data)
+        if name == 'execution/tablet_diagnostic_summary.py':
+            data = _diagnostic_cutover(candidate, name, data)
         assert regular('HEAD',name) == live(name) == data, name
         assert entries[name] == pin(data)
-        expected['files'][name] = pin(data)
     assert expected == manifest(regular(candidate,MANIFEST))
     return True
+
+
+PILLOW_BASE = "c1276be505afaf6982443cbddda7424a9315280b"
+PILLOW_INSERT = b"import safe_runtime  # noqa: F401  # Block Pillow ImageMath on standalone imports.\n\n"
+PILLOW_OC = ("ocr_accuracy_boost_v147.py", "ocr_multistage_regions_v16.py")
+
+
+def guarded_image_source(path, before):
+    """Only the literal guard insertion on the exact V56 source is reviewed."""
+    anchors = {
+        "execution/tablet_image_collection_policy.py": b"PERIOD_SECONDS=",
+        **dict.fromkeys(PILLOW_OC, b"from PIL import"),
+    }
+    anchor = anchors[path]
+    git("merge-base", "--is-ancestor", PILLOW_BASE, "HEAD")
+    assert regular(PILLOW_BASE, path) == before and before.count(anchor) == 1
+    guard = regular(PILLOW_BASE, "safe_runtime.py")
+    assert regular("HEAD", "safe_runtime.py") == live("safe_runtime.py") == guard
+    after = before.replace(anchor, PILLOW_INSERT + anchor, 1)
+    assert regular("HEAD", path) == live(path) == after, path
+    assert manifest(live(MANIFEST))["files"][path] == pin(after)
+    return after

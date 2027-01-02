@@ -27,11 +27,27 @@ class InstallerIgnoreRuntimeTests(unittest.TestCase):
         self.assertEqual(data, (repo / 'learning_store.json').read_bytes())
         self.assertFalse((repo / '.tcg_android_update.lock').exists())
 
-    def check_android(self, pinned):
+    def check_android(self, pinned, retired=False):
         case = sh_fixture.SafeRuntimeFastForwardV1011('test_code_only_fast_forward_preserves_dirty_learning_bytes')
         case.setUp()
         self.addCleanup(case.doCleanups)
         repo = case.device
+        # Keep the historical V1011 fixture pinned. Only redirect fetch in
+        # this disposable clone. Let real Git resolve and validate the origin.
+        official = 'https://github.com/skdms24/TCG.git'
+        origin = 'https://github.com/wlghks24/-tcg-grader.git' if retired else official
+        sh_fixture.git('remote', 'set-url', 'origin', origin, cwd=repo)
+        marker = case.bin / 'fetch-called'
+        (case.bin / 'git').write_text(
+            '#!/bin/sh\n'
+            'if [ "$1" = fetch ]; then\n'
+            '  echo "$2" > "$FETCH_MARKER"\n'
+            '  [ "$2" = "$TEST_OFFICIAL" ] || exit 97\n'
+            '  shift 2\n'
+            '  exec "$REAL_GIT" fetch "$TEST_REMOTE" "$@"\n'
+            'fi\n'
+            'exec "$REAL_GIT" "$@"\n'
+        )
         before = sh_fixture.git('rev-parse', 'HEAD', cwd=repo)
         name = 'device-private.txt'
         target = case.remote_commit(name, 'incoming official file\n')
@@ -42,15 +58,22 @@ class InstallerIgnoreRuntimeTests(unittest.TestCase):
         with (repo / '.git/info/exclude').open('a') as stream:
             stream.write('\n/' + name + '\n')
         self.assertEqual(name, sh_fixture.git('check-ignore', name, cwd=repo))
-        env = dict(case.env)
+        env = dict(case.env, TEST_OFFICIAL=official, FETCH_MARKER=str(marker))
         env.pop('TCG_TARGET_MAIN_SHA', None)
         if pinned:
             env['TCG_TARGET_MAIN_SHA'] = target
         out = subprocess.run(['bash', 'ANDROID_UPDATE_AND_START.sh'], cwd=repo, env=env,
                              capture_output=True, text=True, timeout=45)
         logs = out.stdout + out.stderr
-        self.assertEqual(2 if pinned else 0, out.returncode, logs)
-        self.assertIn('main fast-forward', logs)
+        if retired:
+            self.assertEqual(12, out.returncode, logs)
+            self.assertFalse(marker.exists(), logs)
+            self.assertEqual(before, sh_fixture.git('rev-parse', 'origin/main', cwd=repo))
+        else:
+            self.assertEqual(2 if pinned else 0, out.returncode, logs)
+            self.assertIn('main fast-forward', logs)
+            self.assertEqual(official, marker.read_text().strip())
+            self.assertEqual(target, sh_fixture.git('rev-parse', 'origin/main', cwd=repo))
         self.assertEqual(before, sh_fixture.git('rev-parse', 'HEAD', cwd=repo))
         self.assertEqual(original, (repo / name).read_bytes())
         self.assertEqual(data, (repo / 'learning_store.json').read_bytes())
@@ -61,3 +84,6 @@ class InstallerIgnoreRuntimeTests(unittest.TestCase):
 
     def test_android_exact_target_ignored_collision(self):
         self.check_android(True)
+
+    def test_retired_origin_stops_before_fetch(self):
+        self.check_android(True, retired=True)

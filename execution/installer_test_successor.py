@@ -19,6 +19,8 @@ TRANSITIONS = (
      '681cf745e6c16bf2162a5d157a5c1c38699e4919', (NAME,)),
     ('6fbb565d04e71e7cfa070e85f75c17f30e5970c1',
      '800353159134636e030fdff5323dffde81b106da', (NAME,)),
+    ('7af3c4290fcb4693e00e5fa3e45357fb755f02af',
+     '4de1045df627818a5b385420378fa26f5c7dab0f', (NAME, MANIFEST)),
 )
 PINS = (
     ('156f59bc777f5311e03b88cbef19e4509d246a05e343f6d49ef952f80c165937', 15453, '0c8f1f864bd65907d3b9e954f667329af2d88e4c'),
@@ -26,6 +28,7 @@ PINS = (
     ('7f58bf8a9811d968d0e39c868ae9a16944409531e38459481c313d6a151822e5', 17267, 'd797af6ea708d0eb880a84572322e86bf33df20e'),
     ('42640ee073f30e1ac29685c617d3fa70f5e726ea30e305497e55337a1c2953b8', 18484, '3643c3674c66fa787f7c074bca36e49480a68b60'),
     ('6182f32fbf30d521f88686c7609747f78870dbd23e0585508072c00196cc8b7c', 19616, '576abcb378a56845c9bc7ce7c7a61e014e42c5c9'),
+    ('d3909e01fb153ba90a70eba38d2cb1862c21394c0f799aae9d3b84ab5ccced54', 21176, 'c6135c7f19252be6b490fc970cd8b9d3822dace2'),
 )
 
 
@@ -50,7 +53,7 @@ def pinned(root, revision, pin, name=NAME):
 def _verify(root, historical, base, transitions, pins, *, name=NAME):
     root = Path(root)
     require(name in (NAME, GRAPHIFY_NAME), 'unreviewed test path')
-    counts = (1,) if name == GRAPHIFY_NAME else (2, 4)
+    counts = (1,) if name == GRAPHIFY_NAME else (2, 4, 5)
     require(len(transitions) in counts and len(pins) == len(transitions) + 1, 'invalid transition count')
     revisions = (historical, base) + tuple(s for step in transitions for s in step[:2])
     require(all(isinstance(s, str) and re.fullmatch(r'[0-9a-f]{40}', s) for s in revisions), 'unbound revision')

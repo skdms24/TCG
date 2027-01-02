@@ -47,11 +47,32 @@ def _verify(root, previous, previous_bytes, base, candidate, old_pin, new_pin, s
         remaining = successor[3] if len(successor) == 4 else None
         _verify(root, candidate, current, next_base, next_candidate, new_pin, next_pin, remaining)
         return previous_bytes
+    if candidate == '6fbb565d04e71e7cfa070e85f75c17f30e5970c1' and blob(root, 'HEAD') != current:
+        current = _repository_cutover(root, candidate, current)
     require(blob(root, 'HEAD') == current, 'unreviewed committed installer')
     path = root / NAME
     require(all(not root.joinpath(*Path(NAME).parts[:i]).is_symlink() for i in range(1, len(Path(NAME).parts)+1)) and path.is_file(), 'unsafe live installer')
     require(path.read_bytes() == current, 'unreviewed live installer')
     return previous_bytes
+
+
+def _repository_cutover(root, predecessor, previous):
+    # This multi-file transition has its own exact tree. Earlier one-file steps stay strict.
+    parent = '854f5fd7c1799d38e96b308c377cd6dc5fd7925c'
+    migration = 'f94ca5a24cecf2127d78f0ca934b3435261faea7'
+    require(predecessor == '6fbb565d04e71e7cfa070e85f75c17f30e5970c1', 'wrong installer source')
+    git(root, 'merge-base', '--is-ancestor', predecessor, parent)
+    git(root, 'merge-base', '--is-ancestor', migration, 'HEAD')
+    require(git(root, 'rev-list', '--parents', '-n1', migration).decode().split() == [migration, parent],
+            'wrong migration parent')
+    require(git(root, 'rev-parse', migration + '^{tree}').strip() ==
+            b'2d974cfa128ee0ce37ce3a1890464be3deee628f', 'wrong migration tree')
+    require(blob(root, parent) == previous and pin(previous, (
+        '16c51910272647fbdff151433a68b63a19cea163e6acd3422e0936f011151a9a', 23037)), 'wrong prior installer')
+    migrated = blob(root, migration)
+    require(pin(migrated, ('1338753a8e0bc8591b2290e894e526e557eb686cf1171caa67093f197ae85123', 23972)),
+            'wrong migrated installer')
+    return migrated
 
 
 def validate_runtime_successor(root, previous, previous_bytes):

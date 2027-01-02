@@ -151,5 +151,68 @@ def load_tests(loader, tests, pattern):
     return tests
 
 
+
+class SchedulerCutoverTests(unittest.TestCase):
+    source = '3345fb845217d2d331b4feb80180c6a1ac9dfc12'
+
+    def test_reviewed_sources_and_unknown(self):
+        for source in ('cbf53671310d0181e2aa35667fe9d51ff2d33781',
+                       'd31254c5ee1f82dcd14727bb94a6b1b53074ac00',
+                       'f52be0e193c161f6e9d8fa44da27a23b85eff8b0',
+                       self.source, '4a1baf4fc3b52b1a81829b02070a58452854b33e',
+                       '3aacfbeef3436837ac47b80f9785cd3898e3d67d', 'ebe077c18aee08b8466f4cd7f2b41216f3b3d813'):
+            self.assertTrue(proof.validate_scheduler_cutover(source))
+        with self.assertRaises(AssertionError):
+            proof.validate_scheduler_cutover('0' * 40)
+
+    def test_v657_keeps_unproven_schedule_visible(self):
+        from sync_v376_successor_test_support import preserve_reviewed_v657_scope as scope
+        source = '4a1baf4fc3b52b1a81829b02070a58452854b33e'
+        paths = ['TABLET_SCHEDULED_UPDATE.sh', 'other']
+        self.assertEqual(scope(paths, source), ['other'])
+        self.assertEqual(scope(paths, source, 'HEAD~1'), paths)
+        with patch.object(proof, 'live_bytes', return_value=b'changed'):
+            self.assertEqual(scope(paths, source), paths)
+
+    def test_v656_scheduler_requires_exact_cutover(self):
+        from sync_v376_successor_test_support import preserve_reviewed_v657_scope as scope
+        paths = ['TABLET_SCHEDULED_UPDATE.sh', 'other']
+        self.assertEqual(scope(paths, self.source), ['other'])
+        self.assertEqual(scope(paths, self.source, 'HEAD~1'), paths)
+        self.assertEqual(scope(paths, '0' * 40), paths)
+        with patch.object(proof, 'live_bytes', return_value=b'changed'):
+            self.assertEqual(scope(paths, self.source), paths)
+
+    def test_v880_and_v883_cutover_boundaries(self):
+        import sync_v376_successor_test_support as sync
+        paths = ['TABLET_SCHEDULED_UPDATE.sh', 'unreviewed.py']
+        for ref in ('6c78831bbb6e188717f86ef90243a836d2e0b67a',
+                    '742751dce03c711f7a4ca7a882d2fec69fb3ac55'):
+            with self.subTest(source=ref):
+                check = sync._verified_scheduler_paths
+                self.assertEqual(check(paths, ref, 'HEAD', ref), ['unreviewed.py'])
+                self.assertEqual(check(paths, ref, 'HEAD~1', ref), paths)
+                self.assertEqual(check(paths, self.source, 'HEAD', ref), paths)
+                self.assertEqual(check(paths * 2, ref, 'HEAD', ref), paths * 2)
+                with patch.object(proof, 'live_bytes', return_value=b'changed'):
+                    self.assertEqual(check(paths, ref, 'HEAD', ref), paths)
+
+    def test_uncached_live_tamper(self):
+        proof.validate_scheduler_cutover(self.source)
+        with patch.object(proof, 'live_bytes', return_value=b'changed'), self.assertRaises(AssertionError):
+            proof.validate_scheduler_cutover(self.source)
+
+    def test_reject_history_mode_or_content_drift(self):
+        original = proof.git
+        for cmd in ('rev-list', 'ls-tree', 'show'):
+            for rev in ('HEAD', self.source) if cmd != 'rev-list' else ('',):
+                def drift(*args):
+                    raw = original(*args)
+                    return raw + b'x' if args[0] == cmd and rev in ' '.join(args) else raw
+                with self.subTest(cmd=cmd, rev=rev), patch.object(proof, 'git', side_effect=drift):
+                    with self.assertRaises(AssertionError):
+                        proof.validate_scheduler_cutover(self.source)
+
+
 if __name__ == '__main__':
     unittest.main()

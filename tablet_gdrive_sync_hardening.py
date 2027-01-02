@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import datetime as dt
 import fcntl
 import json
@@ -27,7 +28,7 @@ _ORIGINAL_WRITE_RECEIPT = core.write_receipt
 
 
 def state_root() -> Path:
-    return Path.home() / ".local" / "state" / "tcg-grader" / "gdrive-sync"
+    return core.state_root()
 
 
 def _is_within(path: Path, parent: Path) -> bool:
@@ -237,7 +238,59 @@ def recover_incomplete(repo: Path, state: Path) -> bool:
     return True
 
 
+def _require_legacy_quiescent() -> None:
+    """Old transaction and unsent receipts must settle under the old code/root."""
+    old = Path.home() / ".local" / "state" / "tcg-grader" / "gdrive-sync"
+    if old.is_symlink() or (old.exists() and not old.is_dir()):
+        raise RuntimeError("legacy sync state is unsafe")
+    for name in (INFLIGHT, LEGACY_LOCK):
+        marker = old / name
+        if marker.exists() or marker.is_symlink():
+            raise RuntimeError("legacy Drive sync recovery required before migration")
+    receipts = old / "receipts"
+    if receipts.is_symlink() or (receipts.exists() and not receipts.is_dir()):
+        raise RuntimeError("legacy receipt path is unsafe")
+    for receipt in receipts.glob("TABLET_SYNC_RECEIPT_*.json"):
+        sent = receipt.with_suffix(receipt.suffix + ".sent")
+        if receipt.is_symlink() or not receipt.is_file() or sent.is_symlink() or not sent.is_file():
+            raise RuntimeError("legacy receipt delivery required before migration")
+
+
+@contextmanager
+def _legacy_cutover_lock():
+    """Hold the existing old runner lock without writing or relocating its state."""
+    old = Path.home() / ".local" / "state" / "tcg-grader" / "gdrive-sync"
+    _require_legacy_quiescent()
+    lock = old / RUNNER_LOCK
+    descriptor = None
+    try:
+        if lock.exists() or lock.is_symlink():
+            if lock.is_symlink():
+                raise RuntimeError("legacy runner lock is unsafe")
+            descriptor = os.open(lock, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            metadata = os.fstat(descriptor)
+            if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+                raise RuntimeError("legacy runner lock is not a private regular file")
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise RuntimeError("legacy Drive sync is still running") from exc
+            _require_legacy_quiescent()
+        yield
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+
+
 def run_sync(repo: Path, remote: str, remote_root: str, recover_only: bool = False) -> int:
+    """Fail closed until the previous generation is settled and the new origin/root match."""
+    remote_root = core.require_generation_root(remote_root)
+    core.validate_git_origin(core.run(["git", "remote", "get-url", "origin"], cwd=repo, capture=True))
+    with _legacy_cutover_lock():
+        return _run_sync_new(repo, remote, remote_root, recover_only)
+
+
+def _run_sync_new(repo: Path, remote: str, remote_root: str, recover_only: bool = False) -> int:
     state = state_root()
     state.mkdir(parents=True, exist_ok=True)
     handle = acquire_runner_lock(state)
@@ -266,7 +319,7 @@ def main() -> int:
     repo = Path(args.repo).expanduser().resolve() if args.repo else Path(__file__).resolve().parent
     try:
         remote = core.safe_remote_name(args.remote)
-        remote_root = core.safe_remote_root(args.remote_root)
+        remote_root = core.require_generation_root(args.remote_root)
         return run_sync(repo, remote, remote_root, args.recover_only)
     except subprocess.TimeoutExpired as exc:
         print(f"[DEFERRED] timeout: {exc}", file=sys.stderr)

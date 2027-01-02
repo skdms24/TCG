@@ -138,14 +138,36 @@ def validate_tablet_tool_recovery(name, prior_digest, *, repo=None):
     git('merge-base', '--is-ancestor', e['candidate_commit'], 'HEAD')
     # Historical acceptance and mutable/live acceptance are deliberately separate.
     # The common Git reader can reuse immutable objects; each call rereads files.
+    live_pins = dict(e['files'])
+    workflow = '.github/workflows/gpt-tcg-drive-package.yml'
+    parent = '854f5fd7c1799d38e96b308c377cd6dc5fd7925c'
+    cutover = 'f94ca5a24cecf2127d78f0ca934b3435261faea7'
+    git('merge-base', '--is-ancestor', e['candidate_commit'], parent)
+    git('merge-base', '--is-ancestor', cutover, 'HEAD')
+    assert git('rev-list', '--parents', '-n1', cutover).decode().split() == [cutover, parent]
+    before = pinned(parent, workflow, e['files'][workflow])
+    assert before == reviewed[workflow]
+    marker = b'  package:\n    runs-on: ubuntu-24.04\n'
+    assert before.count(marker) == 1
+    guarded = before.replace(marker, b"  package:\n    if: github.repository == 'skdms24/TCG'\n    runs-on: ubuntu-24.04\n")
+    live_pins[workflow] = {
+        'blob': '3fa8e09381c566ee1f39b154b218aa070638c0c9', 'bytes': 12590,
+        'sha256': 'c0fbea2e13c011ede3886425f7610e5802a17a01c68f285ed12962de04fe8f52'}
+    assert pinned(cutover, workflow, live_pins[workflow]) == guarded
+    package_test = 'execution/tests/test_package_event_recovery_20261127.py'
+    assert pinned(parent, package_test, e['files'][package_test]) == reviewed[package_test]
+    live_pins[package_test] = {'blob': 'a1ad9b80744915b7a2a9186c529abdaf6ec4ff6e', 'bytes': 4224, 'sha256': 'ad1140389fc26d4def967873d5a19453a9ada2cc12d0c955b108ed1d946a659b'}
+    package_bytes = pinned('HEAD', package_test, live_pins[package_test])
+    successors = {workflow: guarded, package_test: package_bytes}
     for path in e['live_paths']:
-        assert live_bytes(path) == reviewed[path], 'unreviewed live bytes: ' + path
-        assert pinned('HEAD', path, e['files'][path]) == reviewed[path], path
+        expected = successors.get(path, reviewed[path])
+        assert live_bytes(path) == expected, 'unreviewed live bytes: ' + path
+        assert pinned('HEAD', path, live_pins[path]) == expected, path
     manifest_raw = live_bytes('integrity_manifest.json')
     assert git('show', 'HEAD:integrity_manifest.json') == manifest_raw, 'uncommitted manifest'
     manifest = json.loads(manifest_raw)['files']
     for path in e['live_paths']:
-        row = e['files'][path]
+        row = live_pins[path]
         assert manifest[path] == {'sha256': row['sha256'], 'bytes': row['bytes']}, path
     # The repository manifest policy covers source, not these proof JSONs.
     # The proof remains bound above to its exact expected content and HEAD.
@@ -169,3 +191,43 @@ def reviewed_tool_descendants(paths, pins, *, repo, reader, current):
         assert current(name) == reader('show', 'HEAD:' + name), 'uncommitted historical UI descendant'
         assert validate_tablet_tool_recovery(name, pins[name]['sha256'], repo=repo)
     return candidates
+
+
+WORKSPACE_SCHEDULER_SOURCES = (
+    '6bdfd15d5f71ad3dfe7c13f77936c7d78f866312',
+    '411e410a35786a565501515886b32c66401af902',
+    '2d8039a46a92784ea1286ff22711836b0121746e',
+    'e5875ab638db531dbc805fa2967c236840afdfe9',
+)
+
+
+def validate_scheduler_cutover(source):
+    """Prove the exact repository migration for enumerated historical scheduler readers."""
+    name = 'TABLET_SCHEDULED_UPDATE.sh'
+    assert source in (*WORKSPACE_SCHEDULER_SOURCES,
+                      'cbf53671310d0181e2aa35667fe9d51ff2d33781',
+                      'd31254c5ee1f82dcd14727bb94a6b1b53074ac00',
+                      'f52be0e193c161f6e9d8fa44da27a23b85eff8b0',
+                      '4a1baf4fc3b52b1a81829b02070a58452854b33e',
+                      '3aacfbeef3436837ac47b80f9785cd3898e3d67d',
+                      '3345fb845217d2d331b4feb80180c6a1ac9dfc12',
+                      'ebe077c18aee08b8466f4cd7f2b41216f3b3d813',
+                      '8990c3ecb0e7c42f38a2ce1fcbfa94fd9ae6dc63',
+                      '6c78831bbb6e188717f86ef90243a836d2e0b67a',
+                      '742751dce03c711f7a4ca7a882d2fec69fb3ac55',
+                      '9b9d89e3e6fc108d8cdbb7dde8b8d52c19fa0f1d',
+                      'ba88782137041467190f252412c1a19858cadc66',
+                      '6cd8c3da3d17bc8983b0467441380acd00ce0eb4',
+                      '0389a135840e8ecb168716e11d81554f03a12d66')
+    parent = '854f5fd7c1799d38e96b308c377cd6dc5fd7925c'
+    cutover = 'f94ca5a24cecf2127d78f0ca934b3435261faea7'
+    old = dict(blob='2b30b108928fb41436182e20fadbb262aaae2135', bytes=21353,
+               sha256='b6bd75a65089cf8e34a168eadcd4d05da1591d24301171da2204ea4f987e26c6')
+    new = dict(blob='215544c1862a1d93b9ca7a5642d5307b35377d2b', bytes=22781,
+               sha256='17ec1af625da3ec1be1926341a0c3a196c3ca38c6ae898a8530d978db74bae63')
+    git('merge-base', '--is-ancestor', source, parent)
+    git('merge-base', '--is-ancestor', cutover, 'HEAD')
+    assert git('rev-list', '--parents', '-n1', cutover).decode().split() == [cutover, parent]
+    assert pinned(source, name, old) == pinned(parent, name, old)
+    assert pinned(cutover, name, new) == pinned('HEAD', name, new) == live_bytes(name)
+    return old['sha256']

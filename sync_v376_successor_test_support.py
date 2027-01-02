@@ -1043,6 +1043,12 @@ def preserve_reviewed_v525_grade_scope(
     visible: list[str], source: str, head: str = "HEAD", *, prior_head: str | None = None
 ) -> list[str]:
     """Keep exact reviewed V525/V545/V620 successors separate from historic edits."""
+    visible = _guarded_ocr_scope(visible, source, head, prior_head)
+    visible = _pillow_runtime_scope(visible, source, head, prior_head)
+    # Direct comparisons do not pass through _watched_paths. Never reclassify
+    # a caller's explicit intermediate boundary as a migration to HEAD.
+    if prior_head is None and source in _DIRECT_DRIVE_SOURCES:
+        visible = _drive_cutover_scope(visible, source, head)
     visible=preserve_reviewed_v661_scope(visible,source,head)
     visible=preserve_reviewed_v653_scope(visible,source,head)
     # Legacy V369-V384 local watchers call this public helper directly rather
@@ -1776,6 +1782,121 @@ def preserve_reviewed_v488_package_scope(visible, source, head="HEAD"):
     return visible
 
 
+_DIRECT_DRIVE_SOURCES = (
+    "0631210ccff73c41f983a40d3629f5d2f2a503a2",  # V369
+    "c144c08bc38fa36deb49c3b2dc3d1de28e5e5dee",  # V370
+    "ae1262997cf6a60e9aba5d6be25559605787ed85",  # V371
+    "d77ec75aeb00e0c2394d0e8d3cf3259b9622c56b",  # V372
+    "5364126c153b3f13704fbe07f0a56ad1c323f413",  # V373
+    "af47dc6e95735be99800669f57610069865efca6",  # V374
+    "d7c8577b514abdbbc15ba9323c4c0deb1945efed",  # V375 via V374
+    V377_CANDIDATE, V378_CANDIDATE, V379_CANDIDATE, V380_CANDIDATE,
+    V381_CANDIDATE, V382_CANDIDATE, V383_CANDIDATE, V384_CANDIDATE,
+)
+
+
+def _pillow_runtime_scope(visible, source, head, prior_head=None):
+    """Verify the V55 security successor only for exact legacy HEAD comparisons."""
+    name = "safe_runtime.py"
+    if (head != "HEAD" or prior_head not in (None, "HEAD") or name not in visible
+            or len(visible) != len(set(visible))):
+        return visible
+    if source not in (*_DIRECT_DRIVE_SOURCES, V426_CANDIDATE, V427_CANDIDATE,
+                      V428_CANDIDATE, V431_CANDIDATE, V432_CANDIDATE):
+        return visible
+
+    parent = "0e29e3c3452d92b3e360d6bc827dac0af9716f51"
+    candidate = "883c3b5aeb8423edba30ecd3a59059850f642f3c"
+    tree = "e6c248844fb85560c4e5b48887d2656c2990e2d2"
+    pins = {
+        name: "96e9935fe02d145c007fbd7b99f3b8e5312ed7d4",
+        ".github/workflows/github-skills-quality-v438.yml": "c36e00d28f01162d4a22d973c45939c0b74b18cb",
+        "execution/tests/test_pillow_imagemath_policy.py": "54f70fa58deab1ae79e3d490e6eec73f7b739c59",
+    }
+
+    def read(*args):
+        return subprocess.check_output(["git", "--no-replace-objects", *args], cwd=ROOT, timeout=30)
+
+    try:
+        if read("log", "-1", "--format=%P %T", candidate).decode().split() != [parent, tree]:
+            return visible
+        read("merge-base", "--is-ancestor", source, parent)
+        read("merge-base", "--is-ancestor", candidate, "HEAD")
+        old = b"100644 blob 975380995189d34604bee7989666c2bc3457185a\tsafe_runtime.py\0"
+        if any(read("ls-tree", "-z", ref, "--", name) != old for ref in (source, parent)):
+            return visible
+        expected = [f"100644 blob {pins[path]}\t{path}" for path in sorted(pins)]
+        for ref in (candidate, "HEAD"):
+            rows = read("ls-tree", "-z", ref, "--", *pins).decode().split("\0")
+            if rows != expected + [""]:
+                return visible
+        for path in pins:
+            live = ROOT / path
+            if live.is_symlink() or not live.is_file() or live.read_bytes() != read("show", candidate + ":" + path):
+                return visible
+        return [path for path in visible if path != name]
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        return visible
+
+
+def _drive_cutover_scope(visible, source, head):
+    """Attribute only reviewed migration bytes in the direct historical comparisons."""
+    if head != "HEAD":
+        return visible
+    if source == V440_CANDIDATE:
+        paths = {"VERIFY_TABLET_FINAL.sh"}
+    elif source in _DIRECT_DRIVE_SOURCES or source in (
+        V426_CANDIDATE, V427_CANDIDATE, V428_CANDIDATE, V431_CANDIDATE, V432_CANDIDATE,
+    ):
+        paths = {
+            "TABLET_GDRIVE_SYNC_CONTRACT.json", "TABLET_GDRIVE_SYNC_INSTALL.sh",
+            "tablet_collection_publish.py", "tablet_gdrive_publish.py", "tablet_gdrive_sync.py",
+            "tablet_gdrive_sync_hardening.py", "tablet_gdrive_sync_perf_v262.py", "tablet_runtime_qa.py",
+        }
+    else:
+        return visible
+    targets = paths.intersection(visible)
+    if not targets or len(set(visible)) != len(visible):
+        return visible
+    parent = "854f5fd7c1799d38e96b308c377cd6dc5fd7925c"
+    migration = "f94ca5a24cecf2127d78f0ca934b3435261faea7"
+    qa_base = "4d77be70e2c1fdf93d8f319e8c59814c9aa48c9f"
+    qa_fix = "471201ea81aa80366cbe9fd4f5a8ffee7f11ec84"
+
+    def read(*args):
+        return subprocess.check_output(["git", "--no-replace-objects", *args], cwd=ROOT, timeout=30)
+
+    def entry(ref, name):
+        return read("ls-tree", "-z", ref, "--", name)
+
+    try:
+        if read("rev-list", "--parents", "-n1", migration).decode().split() != [migration, parent]:
+            return visible
+        if read("rev-parse", migration + "^{tree}").strip() != b"2d974cfa128ee0ce37ce3a1890464be3deee628f":
+            return visible
+        read("merge-base", "--is-ancestor", source, parent)
+        read("merge-base", "--is-ancestor", migration, "HEAD")
+        for name in sorted(targets):
+            if name == "tablet_runtime_qa.py":
+                read("merge-base", "--is-ancestor", source, qa_base)
+                read("merge-base", "--is-ancestor", qa_fix, parent)
+                if read("rev-list", "--parents", "-n1", qa_fix).decode().split() != [qa_fix, qa_base]:
+                    return visible
+                if entry(source, name) != entry(qa_base, name) or entry(qa_fix, name) != entry(parent, name):
+                    return visible
+            elif entry(source, name) != entry(parent, name):
+                return visible
+            row = entry(migration, name)
+            if not row.startswith(b"100644 blob ") or row != entry("HEAD", name):
+                return visible
+            path = ROOT / name
+            if path.is_symlink() or not path.is_file() or path.read_bytes() != read("show", migration + ":" + name):
+                return visible
+        return [name for name in visible if name not in targets]
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        return visible
+
+
 @head_validation_request(share_objects=True)
 def _watched_paths(contract, source, head="HEAD"):
     watch = contract["freshness_watch"]
@@ -1887,6 +2008,8 @@ def _watched_paths(contract, source, head="HEAD"):
             ).splitlines()
             if not pre_review_changes:
                 visible.remove(V521_RESTORE_PATH)
+    if effective_head == "HEAD":
+        visible = _drive_cutover_scope(visible, source, head)
     # V1005: only exact, independently reviewed main-delivery source and
     # CI workflow bytes may be delegated to the historical generations.
     # The proof checks immutable Git ancestry and uncached current file bytes;
@@ -2548,8 +2671,27 @@ def preserve_reviewed_v642_ui_scope(visible, source, head="HEAD", *, prior_head=
     try:
         if proof_path.is_symlink() or target.is_symlink() or _read(proof_path) != V642_UI_PROOF:
             return visible
-        if hashlib.sha256(target.read_bytes()).hexdigest() != V642_UI_PROOF["reviewed_sha256"]:
-            return visible
+        live = target.read_bytes()
+        if hashlib.sha256(live).hexdigest() != V642_UI_PROOF["reviewed_sha256"]:
+            # Only the direct V642 base can delegate to the V1006 proof chain.
+            if source != V642_UI_PROOF["base_commit"] or prior_head is not None:
+                return visible
+            from execution.tests.test_market_identity_successor_v1006 import (
+                BASE, PINS, validate_v1006_market,
+            )
+            if PINS[relative]["baseline_sha256"] != V642_UI_PROOF["reviewed_sha256"]:
+                return visible
+            if _git_validation_run(["git", "merge-base", "--is-ancestor",
+                                    V642_UI_PROOF["candidate_commit"], BASE],
+                                   cwd=ROOT, capture_output=True, check=False).returncode:
+                return visible
+            if _git_validation_output(["git", "show", f"HEAD:{relative}"], cwd=ROOT) != live:
+                return visible
+            try:
+                if not validate_v1006_market(relative):
+                    return visible
+            except (AssertionError, ImportError):
+                return visible
         base, candidate = V642_UI_PROOF["base_commit"], V642_UI_PROOF["candidate_commit"]
         for ancestor, descendant in ((base, candidate), (candidate, "HEAD")):
             rc = _git_validation_run(["git", "merge-base", "--is-ancestor", ancestor, descendant],
@@ -3801,12 +3943,14 @@ def preserve_reviewed_v644_learning_scope(visible, source, head="HEAD", *, prior
         return visible
     import unittest
     try:
-        assert_v644_learning_successor(unittest.TestCase())
         boundary = prior_head if prior_head and prior_head != "HEAD" else V644_LEARNING_PROOF["base_commit"]
         earlier = _git_validation_output(
             ["git", "diff", "--name-only", f"{source}..{boundary}", "--", "main"],
             cwd=ROOT, text=True).splitlines()
-        return visible if earlier else [path for path in visible if path != "main"]
+        if earlier:
+            return visible
+        assert_v644_learning_successor(unittest.TestCase())
+        return [path for path in visible if path != "main"]
     except (AssertionError, OSError, UnicodeError, ValueError, KeyError, subprocess.SubprocessError):
         return visible
 
@@ -4823,7 +4967,10 @@ def assert_v656_successor(testcase):
         testcase.assertEqual(rows[name],(proof['baseline_sha256'][name],digest),name)
         current=ROOT/name
         testcase.assertFalse(current.is_symlink(),name)
-        if name in V661_PROOF['reviewed_sha256'] and V661_PROOF['baseline_sha256'][name]==digest:
+        if name == 'TABLET_SCHEDULED_UPDATE.sh':
+            from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
+            testcase.assertEqual(digest, validate_scheduler_cutover(candidate))
+        elif name in V661_PROOF['reviewed_sha256'] and V661_PROOF['baseline_sha256'][name]==digest:
             testcase.assertEqual(V661_PROOF['baseline_sha256'][name],digest,name)
         elif name in V657_PROOF['reviewed_sha256'] and V657_PROOF['baseline_sha256'][name]==digest:
             testcase.assertEqual(V657_PROOF['baseline_sha256'][name],digest,name)
@@ -4975,6 +5122,16 @@ def _preserve_image_rotation(visible, source, paths):
 
 
 def preserve_reviewed_v658_scope(visible,source,head='HEAD'):
+    if (head == 'HEAD' and 'TABLET_SCHEDULED_UPDATE.sh' in visible
+            and source in (V656_PROOF['candidate_commit'], V657_PROOF['candidate_commit'],
+                           V658_PROOF['candidate_commit'])):
+        from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
+        try:
+            validate_scheduler_cutover(source)
+        except (AssertionError, OSError, ValueError, subprocess.SubprocessError):
+            return visible
+        visible = list(visible)
+        visible.remove('TABLET_SCHEDULED_UPDATE.sh')
     if head == 'HEAD' and source and source in (
             V653_PROOF.get('candidate_commit'), V654_PROOF.get('candidate_commit'),
             V655_PROOF.get('candidate_commit'), V656_PROOF.get('candidate_commit'),
@@ -5298,11 +5455,24 @@ def preserve_reviewed_v880_scope(visible,source,head='HEAD'):
         return [p for p in visible if p not in paths or p in older]
     except (AssertionError,OSError,UnicodeError,ValueError,KeyError,subprocess.SubprocessError):return visible
 
+def _verified_scheduler_paths(visible, source, head, expected_source):
+    name = 'TABLET_SCHEDULED_UPDATE.sh'
+    if head != 'HEAD' or source != expected_source or visible.count(name) != 1:
+        return visible
+    from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
+    try:
+        validate_scheduler_cutover(source)
+    except (AssertionError, OSError, ValueError, subprocess.SubprocessError):
+        return visible
+    return [path for path in visible if path != name]
+
+
 # PR #958 V881 / V882 bridge.  No historical proof or digest is rewritten.
 @head_validation_request(share_objects=True)
 def preserve_reviewed_v881_scope(visible,source,head='HEAD'):
     """Remove only independently attested V881 changes, not older edits."""
     # V881's original immutable scope remains enforced below; this is a
+    visible = _verified_scheduler_paths(visible, source, head, V880_PROOF['base_commit'])
     # separately proven later successor, not a general watch-path exclusion.
     visible=preserve_reviewed_v995_ui_event_scope(visible,source,head)
     if head=='HEAD':
@@ -5454,6 +5624,7 @@ V884_SUPPORT = ('execution/tests/test_catalog_image_successor_v880.py',
                 'execution/tests/test_tablet_sync_successor_v883.py')
 
 
+@head_validation_request(share_objects=True)
 def assert_v884_successor(testcase):
     """Verify the exact cumulative candidate and uncached current file bytes."""
     paths = (V884_CONTRACT,
@@ -5523,6 +5694,15 @@ def assert_v884_successor(testcase):
     expected = candidate['watched_paths']
     testcase.assertTrue(expected)
     testcase.assertEqual(expected, watched(V884_BASE, V884_CANDIDATE))
+    # Reject live drift before traversing expensive descendant proofs.
+    # Only use paths already bound to the immutable candidate diff.
+    for name in sorted(set(expected) | set(V884_SUPPORT)):
+        target = ROOT / name
+        testcase.assertFalse(target.is_symlink(), name)
+        testcase.assertTrue(target.is_file(), name)
+        committed = _git_validation_output(['git', 'show', 'HEAD:' + name],
+                                           cwd=ROOT, timeout=30)
+        testcase.assertEqual(target.read_bytes(), committed, name)
     post_v884 = watched(V884_CANDIDATE, 'HEAD')
     reviewed_later = set()
     if post_v884:
@@ -5566,6 +5746,10 @@ def assert_v884_successor(testcase):
             prior=_git_validation_output(['git','show',V884_CANDIDATE+':'+name],cwd=ROOT,timeout=30)
             testcase.assertTrue(validate_v1003_ui(name,prior_digest=hashlib.sha256(prior).hexdigest()))
             reviewed_later.add(name)
+        if 'TABLET_SCHEDULED_UPDATE.sh' in post_v884:
+            from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
+            validate_scheduler_cutover(V884_CANDIDATE)
+            reviewed_later.add('TABLET_SCHEDULED_UPDATE.sh')
         post_v884 = [p for p in post_v884 if p not in reviewed_later]
     from execution.workspace_sync_scope_v1018 import reviewed_workspace_scope_v1018
     covered_workspace = reviewed_workspace_scope_v1018(post_v884, source=V884_CANDIDATE)
@@ -5633,6 +5817,7 @@ def preserve_reviewed_v1003_ui_scope(visible, source, head='HEAD'):
 
 def preserve_reviewed_v884_scope(visible, source, head='HEAD'):
     """Delegate only reviewed post-V883 paths; unknown/earlier edits stay visible."""
+    visible = _verified_scheduler_paths(visible, source, head, '742751dce03c711f7a4ca7a882d2fec69fb3ac55')
     visible = preserve_reviewed_v1018_scope(visible, source, head)
     visible = preserve_reviewed_v995_ui_event_scope(visible, source, head)
     visible = preserve_reviewed_v997_runtime_scope(visible, source, head)
@@ -5903,3 +6088,23 @@ def preserve_reviewed_v1018_scope(visible, source, head='HEAD'):
         return [name for name in visible if name not in removed]
     except (AssertionError, OSError, ValueError, KeyError, ImportError, subprocess.SubprocessError):
         return visible
+
+def _guarded_ocr_scope(visible, source, head, prior_head=None):
+    """Exact current OCR guard additions only, retain all unrelated differences."""
+    if (head != "HEAD" or prior_head not in (None, "HEAD")
+            or len(visible) != len(set(visible))
+            or source not in (*_DIRECT_DRIVE_SOURCES, V426_CANDIDATE, V427_CANDIDATE,
+                              V428_CANDIDATE, V431_CANDIDATE, V432_CANDIDATE)):
+        return visible
+    from execution.photo_rotation_successor_20261211 import (
+        PILLOW_BASE, PILLOW_OC, git, guarded_image_source, regular,
+    )
+    if not set(PILLOW_OC).intersection(visible):
+        return visible
+    try:
+        git("merge-base", "--is-ancestor", source, PILLOW_BASE)
+        for path in PILLOW_OC:
+            guarded_image_source(path, regular(source, path))
+    except (AssertionError, KeyError, ValueError, OSError, subprocess.SubprocessError):
+        return visible
+    return [path for path in visible if path not in PILLOW_OC]

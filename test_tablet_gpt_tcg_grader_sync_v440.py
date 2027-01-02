@@ -18,6 +18,31 @@ def load(path):
 
 
 class SyncV440(unittest.TestCase):
+    def test_only_exact_verifier_migration_is_delegated(self):
+        import sync_v376_successor_test_support as sync
+        from unittest.mock import patch
+        scope = sync._drive_cutover_scope
+        source = sync.V440_CANDIDATE
+        paths = ["VERIFY_TABLET_FINAL.sh", "main", "tablet_gdrive_sync.py"]
+        self.assertEqual(scope(paths, source, "HEAD"), paths[1:])
+        self.assertEqual(scope(paths, source, "HEAD~1"), paths)
+        self.assertEqual(scope(paths, sync.V426_CANDIDATE, "HEAD~1"), paths)
+        self.assertEqual(scope(paths[:1], sync.V426_CANDIDATE, "HEAD"), paths[:1])
+        with patch.object(Path, "read_bytes", return_value=b"unreviewed"):
+            self.assertEqual(scope(paths, source, "HEAD"), paths)
+        with patch.object(subprocess, "check_output", side_effect=OSError):
+            self.assertEqual(scope(paths, source, "HEAD"), paths)
+
+    def test_earlier_main_stays_visible_without_revalidating_later_change(self):
+        import sync_v376_successor_test_support as sync
+        from unittest.mock import patch
+        with patch.object(sync, "assert_v644_learning_successor", side_effect=AssertionError) as review:
+            scope = sync.preserve_reviewed_v644_learning_scope
+            self.assertEqual(scope(["main"], sync.V440_CANDIDATE), ["main"])
+            review.assert_not_called()
+            self.assertEqual(scope(["main"], sync.V644_LEARNING_PROOF["base_commit"]), ["main"])
+            review.assert_called_once()
+
     def test_generation_digest_and_exact_scope(self):
         c, d, r = load(C), load(D), load(R)
         raw = json.dumps(d["lessons"], ensure_ascii=False, sort_keys=True, separators=(",", ":"))

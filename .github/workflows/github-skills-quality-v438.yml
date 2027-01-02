@@ -36,3 +36,6 @@ jobs:
           ruff check --output-format=github             safe_runtime.py             auto_update_all.py             tcg_game_registry.py             tablet_runtime_manifest.py             market_price_context_v433.py             tcg_channel_reach_v435.py             tcg_market_council_v436.py             tcg_discovery_inbox_v437.py
       - name: Python dependency vulnerability audit
         run: pip-audit --strict --progress-spinner off -r requirements.txt
+      - name: Check TCG ImageMath containment independently of package audit
+        if: ${{ !cancelled() }}
+        run: python -m unittest -v execution.tests.test_pillow_imagemath_policy

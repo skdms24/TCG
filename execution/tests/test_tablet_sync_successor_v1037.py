@@ -83,19 +83,31 @@ def validate_v1037():
     exact_features = reviewed_feature_paths(post, source=CANDIDATE)
     post = [name for name in post if name not in exact_features]
     from execution.precollect_boundary_successor_20261129 import reviewed_precollect_paths
+    if 'TABLET_SCHEDULED_UPDATE.sh' in post:
+        from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
+        validate_scheduler_cutover(CANDIDATE)
+        post.remove('TABLET_SCHEDULED_UPDATE.sh')
     exact_precollect = reviewed_precollect_paths(post, source=CANDIDATE)
     from execution.events_collection_successor_20261123 import reviewed_promo_date_paths
     exact_promo = reviewed_promo_date_paths(post, source=CANDIDATE, reader=git, current=live)
     from execution.feature_fix_successor_20261205 import reviewed_fix_paths
     exact_fix = set(reviewed_fix_paths(post, source=CANDIDATE, reader=git))
+    workflow = '.github/workflows/gpt-tcg-drive-package.yml'
+    require(workflow in post and workflow in PINS, 'missing package transition')
+    post.remove(workflow)
     require([name for name in post if name not in exact_precollect | exact_promo | exact_fix] == [], 'unreviewed watched change')
     for name, pin in PINS.items():
         raw = git('show', CANDIDATE + ':' + name)
         entry = ('100644 blob ' + pin['blob'] + '\t' + name + '\0').encode()
-        require(git('ls-tree', '-z', CANDIDATE, '--', name) == entry
-                == git('ls-tree', '-z', 'HEAD', '--', name), 'source tree: ' + name)
+        require(git('ls-tree', '-z', CANDIDATE, '--', name) == entry, 'source tree: ' + name)
         require(hashlib.sha256(raw).hexdigest() == pin['sha256'] and len(raw) == pin['bytes'], 'source digest: ' + name)
-        require(live(name) == raw == git('show', 'HEAD:' + name), 'live source: ' + name)
+        expected = raw
+        if name == workflow:
+            # The shared checkpoint below also binds the parent, migration commit and current bytes.
+            entry = b'100644 blob 3fa8e09381c566ee1f39b154b218aa070638c0c9\t' + name.encode() + b'\0'
+            expected = git('show', 'f94ca5a24cecf2127d78f0ca934b3435261faea7:' + name)
+        require(git('ls-tree', '-z', 'HEAD', '--', name) == entry, 'HEAD tree: ' + name)
+        require(live(name) == expected == git('show', 'HEAD:' + name), 'live source: ' + name)
         # This also proves the complete ten-file source checkpoint and its
         # baseline pin, not only this generation's four watched paths.
         prior_digest = SOURCE_REVIEW['baseline'][name]['sha256']

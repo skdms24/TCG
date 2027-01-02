@@ -36,6 +36,29 @@ class InstallerRuntimeGuardTests(unittest.TestCase):
         self.photo = self.repo / 'private.jpg'
         self.photo.write_bytes(b'private fixture photo')
 
+        # The independent fixture candidate is live main, never the cached ref.
+        real = m.exact_git_line
+
+        def read(repo, *args, **kwargs):
+            if args[:2] == ('ls-remote', '--exit-code'):
+                self.assertEqual(repo, self.repo)
+                self.assertEqual(args, ('ls-remote', '--exit-code', '--heads',
+                                        m.OFFICIAL, 'refs/heads/main'))
+                line = real(repo, *args[:3], str(self.repo), 'refs/heads/candidate', **kwargs)
+                sha, ref = line.split('\t')
+                self.assertEqual(ref, 'refs/heads/candidate')
+                return sha + '\trefs/heads/main'
+            return real(repo, *args, **kwargs)
+
+        self.enterContext(patch.object(m, 'exact_git_line', read))
+
+    def test_stale_cached_ref_blocks_before_backup(self):
+        self.g('update-ref', 'refs/remotes/origin/main', self.before)
+        with self.assertRaisesRegex(m.Hold, '^EXACT_NEW_MAIN_READBACK_REQUIRED$'):
+            self.apply()
+        self.assertEqual(self.before, self.g('rev-parse', 'HEAD'))
+        self.assertFalse(self.backup.exists())
+
     def g(self, *args):
         return subprocess.check_output(['git', '-C', str(self.repo), *args], stderr=subprocess.PIPE, text=True).strip()
 

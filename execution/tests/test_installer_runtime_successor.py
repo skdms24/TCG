@@ -68,4 +68,22 @@ class RuntimeSuccessorTests(unittest.TestCase):
     def test_wrong_previous_bytes(self): self.old=b'wrong predecessor'; self.assertRaises(AssertionError,self.verify)
 
 
+class InstallerCutoverTests(unittest.TestCase):
+    def test_migration_and_drift(self):
+        from unittest.mock import patch
+        old = '6fbb565d04e71e7cfa070e85f75c17f30e5970c1'
+        raw = m.blob(m.ROOT, old)
+        self.assertEqual(m._repository_cutover(m.ROOT, old, raw), m.blob(m.ROOT, 'HEAD'))
+        with self.assertRaises(AssertionError):
+            m._repository_cutover(m.ROOT, old, raw + b'x')
+        git = m.git
+        for command in ('rev-list', 'rev-parse', 'show'):
+            def drift(root, *args):
+                result = git(root, *args)
+                return result + b'x' if args[0] == command else result
+            with self.subTest(command=command), patch.object(m, 'git', side_effect=drift):
+                with self.assertRaises(AssertionError):
+                    m._repository_cutover(m.ROOT, old, raw)
+
+
 if __name__ == '__main__': unittest.main()

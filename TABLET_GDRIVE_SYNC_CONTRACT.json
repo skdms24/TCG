@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0-tcg-tablet-drive-sync",
-  "repository": "wlghks24/-tcg-grader",
+  "repository": "skdms24/TCG",
   "transport": "google_drive",
-  "remote_root": "TCG_Grader_Sync",
+  "remote_root": "TCG_Grader_Sync/skdms24-TCG",
   "folders": {
     "inbound": "to_tablet",
     "receipts": "receipts",

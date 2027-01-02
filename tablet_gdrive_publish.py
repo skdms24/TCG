@@ -50,14 +50,25 @@ def run(args, *, cwd=None, capture=False, timeout=120):
     return cp.stdout.strip() if capture else ""
 
 
-def trusted_main_sha(root: Path) -> str:
+def _require_trusted_origin(root: Path) -> None:
     origin = run(["git", "remote", "get-url", "origin"], cwd=root, capture=True)
-    if origin.rstrip("/") not in {
-        "https://github.com/wlghks24/-tcg-grader",
-        "https://github.com/wlghks24/-tcg-grader.git",
-        "git@github.com:wlghks24/-tcg-grader.git",
-    }:
-        raise ValueError("untrusted git origin")
+    sync.validate_git_origin(origin)
+    if os.environ.get("GITHUB_REPOSITORY", sync.REPO) != sync.REPO:
+        raise ValueError("untrusted GitHub workflow repository")
+
+
+def _require_live_main(root: Path, expected: str) -> None:
+    if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{40}", expected):
+        raise ValueError("invalid expected main SHA")
+    _require_trusted_origin(root)
+    ref = run(["git", "ls-remote", "--exit-code", "origin", "refs/heads/main"],
+              cwd=root, capture=True, timeout=20)
+    if ref.split() != [expected, "refs/heads/main"]:
+        raise ValueError("official main advanced or could not be verified before Drive publication")
+
+
+def trusted_main_sha(root: Path) -> str:
+    _require_trusted_origin(root)
     run(["git", "fetch", "origin", "main"], cwd=root, timeout=120)
     head = run(["git", "rev-parse", "HEAD"], cwd=root, capture=True)
     upstream = run(["git", "rev-parse", "FETCH_HEAD"], cwd=root, capture=True)
@@ -75,7 +86,13 @@ def validate_source_files(root: Path) -> list[dict]:
         size = path.stat().st_size
         if size < 0 or size > sync.MAX_FILE_SIZE:
             raise ValueError(f"invalid output size: {name}")
-        json.loads(path.read_text(encoding="utf-8"))
+        # Use the receiver's strict format contract before producing any archive.
+        try:
+            payload = sync.strict_json_loads(path.read_bytes())
+        except ValueError as exc:
+            raise ValueError(f"invalid public JSON: {name}") from exc
+        if not isinstance(payload, (dict, list)):
+            raise ValueError(f"JSON root must be object/array: {name}")
         files.append({"name": name, "size": size, "sha256": sync.sha256(path)})
     return files
 
@@ -177,7 +194,10 @@ def _remote_exists(remote: str, remote_root: str, name: str) -> bool:
         ["rclone", "lsf", parent, "--files-only", "--include", name],
         capture=True, timeout=45,
     )
-    return any(line.strip() == name for line in out.splitlines())
+    matches = sum(line == name for line in out.splitlines())
+    if matches > 1:
+        raise ValueError("ambiguous duplicate remote package name")
+    return matches == 1
 
 
 def _upload_one(remote: str, local: Path, remote_root: str) -> None:
@@ -297,7 +317,7 @@ def prune_remote_drive(remote: str = sync.DEFAULT_REMOTE,
                        protected_keys=None) -> dict:
     """Bound only TCG-managed Drive objects; unknown user files are never deleted."""
     remote = sync.safe_remote_name(remote)
-    remote_root = safe_remote_root(remote_root)
+    remote_root = sync.require_generation_root(remote_root)
     explicit_protected = _normalize_protected_package_keys(protected_keys)
     now = now or dt.datetime.now(dt.timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
@@ -397,11 +417,13 @@ def prune_remote_drive(remote: str = sync.DEFAULT_REMOTE,
 
 def upload_package(bundle: Path, manifest_path: Path, manifest: dict, *,
                    remote: str = sync.DEFAULT_REMOTE,
-                   remote_root: str = sync.DEFAULT_REMOTE_ROOT) -> dict:
+                   remote_root: str = sync.DEFAULT_REMOTE_ROOT,
+                   _confirm_publication=None) -> dict:
     remote = sync.safe_remote_name(remote)
-    remote_root = safe_remote_root(remote_root)
+    remote_root = sync.require_generation_root(remote_root)
+    manifest_digest = sync.sha256(manifest_path)
     expected = sync.load_manifest(manifest_path)
-    if expected != manifest:
+    if expected != manifest or sync.sha256(manifest_path) != manifest_digest:
         raise ValueError("manifest changed after package build")
 
     manifest_key = _package_key(manifest_path.name)
@@ -411,29 +433,47 @@ def upload_package(bundle: Path, manifest_path: Path, manifest: dict, *,
     if manifest_key[1] != manifest.get("run_id"):
         raise ValueError("package filename/run_id mismatch")
 
-    for name in (bundle.name, manifest_path.name):
-        if _remote_exists(remote, remote_root, name):
-            raise FileExistsError(f"remote object already exists: {name}")
+    bundle_present = _remote_exists(remote, remote_root, bundle.name)
+    manifest_present = _remote_exists(remote, remote_root, manifest_path.name)
+    if _confirm_publication is None and (bundle_present or manifest_present):
+        raise FileExistsError("remote package object already exists")
+    if manifest_present and not bundle_present:
+        # A visible commit marker without its archive is an inconsistent state.
+        # Do not repair it by overwriting or publishing beneath that marker.
+        raise FileExistsError("remote manifest exists without its bundle")
 
-    # Bundle first, manifest last. The receiver only discovers manifest_*.json,
-    # so an interrupted bundle upload cannot be applied.
-    _upload_one(remote, bundle, remote_root)
-    _upload_one(remote, manifest_path, remote_root)
+    def confirm():
+        if _confirm_publication is not None:
+            _confirm_publication()
 
+    confirm()
     with tempfile.TemporaryDirectory(prefix="tcg-drive-readback-") as td:
         td_path = Path(td)
         read_manifest = td_path / manifest_path.name
         read_bundle = td_path / bundle.name
-        sync.rclone_copyto(remote, f"{remote_root}/to_tablet/{manifest_path.name}", read_manifest)
-        loaded = sync.load_manifest(read_manifest)
+
+        if not bundle_present:
+            _upload_one(remote, bundle, remote_root)
         sync.rclone_copyto(remote, f"{remote_root}/to_tablet/{bundle.name}", read_bundle)
-        if read_bundle.stat().st_size != loaded["bundle"]["size"]:
+        if read_bundle.stat().st_size != expected["bundle"]["size"]:
             raise ValueError("Drive read-back bundle size mismatch")
-        if sync.sha256(read_bundle) != loaded["bundle"]["sha256"]:
+        if sync.sha256(read_bundle) != expected["bundle"]["sha256"]:
             raise ValueError("Drive read-back bundle hash mismatch")
         stage = td_path / "stage"
         stage.mkdir()
-        sync.extract_bundle(read_bundle, stage, loaded)
+        sync.extract_bundle(read_bundle, stage, expected)
+
+        # The receiver discovers manifest_*.json; never expose it for a partial,
+        # different or unverified archive. Immutable uploads cannot overwrite.
+        confirm()
+        if not manifest_present:
+            if sync.sha256(manifest_path) != manifest_digest:
+                raise ValueError("local manifest changed before Drive publication")
+            _upload_one(remote, manifest_path, remote_root)
+        sync.rclone_copyto(remote, f"{remote_root}/to_tablet/{manifest_path.name}", read_manifest)
+        loaded = sync.load_manifest(read_manifest)
+        if loaded != expected or sync.sha256(read_manifest) != manifest_digest:
+            raise ValueError("Drive manifest read-back differs from the verified source")
 
     try:
         retention = prune_remote_drive(
@@ -455,6 +495,24 @@ def upload_package(bundle: Path, manifest_path: Path, manifest: dict, *,
         if not _remote_exists(remote, remote_root, name):
             raise RuntimeError(f"verified Drive package disappeared after retention: {name}")
     return retention
+
+
+def upload_current_main_package(bundle: Path, manifest_path: Path, manifest: dict, *,
+                                root: Path, remote: str = sync.DEFAULT_REMOTE,
+                                remote_root: str = sync.DEFAULT_REMOTE_ROOT) -> dict:
+    """Publish or resume only a byte-identical package from current main."""
+    def publish():
+        return upload_package(bundle, manifest_path, manifest, remote=remote, remote_root=remote_root,
+                              _confirm_publication=lambda: _require_live_main(root, manifest["main_sha"]))
+
+    try:
+        return publish()
+    except subprocess.TimeoutExpired as exc:
+        # rclone may have committed an object before timing out; reconcile once
+        # against the same immutable artifact. Do not retry a Git check timeout.
+        if not isinstance(exc.cmd, (list, tuple)) or not exc.cmd or exc.cmd[0] != "rclone":
+            raise
+    return publish()
 
 
 def main() -> int:
@@ -479,8 +537,8 @@ def main() -> int:
             "file_count": len(manifest["files"]),
         }, ensure_ascii=False))
         if args.upload:
-            retention = upload_package(
-                bundle, manifest_path, manifest,
+            retention = upload_current_main_package(
+                bundle, manifest_path, manifest, root=root,
                 remote=args.remote, remote_root=args.remote_root,
             )
             print(json.dumps({

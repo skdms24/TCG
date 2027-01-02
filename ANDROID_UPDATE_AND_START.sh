@@ -18,8 +18,8 @@ UPDATE_LOCK_DIR=".tcg_android_update.lock"
 UPDATE_LOCK_PID="$UPDATE_LOCK_DIR/pid"
 RUNTIME_BACKUP_DIR=".tcg_runtime_preserved"
 SELF_PATH="ANDROID_UPDATE_AND_START.sh"
-OFFICIAL_REPO="wlghks24/-tcg-grader"
-OFFICIAL_HTTPS="https://github.com/wlghks24/-tcg-grader.git"
+OFFICIAL_REPO="skdms24/TCG"
+OFFICIAL_HTTPS="https://github.com/skdms24/TCG.git"
 TARGET_MAIN_SHA="${TCG_TARGET_MAIN_SHA:-}"
 
 # Normal/manual updates still follow the latest origin/main. The Drive sync may
@@ -40,10 +40,24 @@ fi
 
 is_official_origin() {
   case "${1:-}" in
-    https://github.com/wlghks24/-tcg-grader|https://github.com/wlghks24/-tcg-grader.git|https://github.com/wlghks24/-tcg-grader/|https://github.com/wlghks24/-tcg-grader.git/|git@github.com:wlghks24/-tcg-grader|git@github.com:wlghks24/-tcg-grader.git|ssh://git@github.com/wlghks24/-tcg-grader|ssh://git@github.com/wlghks24/-tcg-grader.git)
+    https://github.com/skdms24/TCG|https://github.com/skdms24/TCG.git|https://github.com/skdms24/TCG/|https://github.com/skdms24/TCG.git/|git@github.com:skdms24/TCG|git@github.com:skdms24/TCG.git|ssh://git@github.com/skdms24/TCG|ssh://git@github.com/skdms24/TCG.git)
       return 0 ;;
     *) return 1 ;;
   esac
+}
+
+canonical_origin_config() {
+  # Require exactly one literal origin, and reject Git URL rewriting before a
+  # canonical fetch can write refs/remotes/origin/main.
+  local raw resolved literal
+  # Sentinel preserves trailing blank rows that shell substitution would strip.
+  raw="$(git config --get-all remote.origin.url 2>/dev/null && printf .)" || return 1
+  resolved="$(git remote get-url --all origin 2>/dev/null && printf .)" || return 1
+  literal="$(git ls-remote --get-url "$OFFICIAL_HTTPS" 2>/dev/null && printf .)" || return 1
+  raw="${raw%$'\n.'}"
+  resolved="${resolved%$'\n.'}"
+  literal="${literal%$'\n.'}"
+  is_official_origin "$raw" && [ "$raw" = "$resolved" ] && [ "$literal" = "$OFFICIAL_HTTPS" ]
 }
 
 verify_remote_candidate() {
@@ -249,10 +263,12 @@ if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/n
 
   if [ "$can_update" = "1" ]; then
     origin_url="$(git remote get-url origin 2>/dev/null || true)"
-    if ! is_official_origin "$origin_url"; then
+    if ! canonical_origin_config; then
       echo "[안전] origin 원격 저장소가 공식 TCG 저장소($OFFICIAL_REPO)가 아닙니다."
-      echo "       현재 origin: ${origin_url:-없음}"
       echo "       원격 코드는 받지 않고 현재 검증된 로컬 버전으로 시작합니다."
+      if [ "${TCG_UPDATE_ONLY:-0}" = "1" ] || [ -n "$TARGET_MAIN_SHA" ]; then
+        exit 12
+      fi
       can_update=0
     fi
   fi
@@ -451,7 +467,7 @@ fi
 # Never report success after a skipped update, later tip merge, or local divergence.
 if [ -n "$TARGET_MAIN_SHA" ]; then
   final_exact_head="$(git rev-parse HEAD 2>/dev/null || true)"
-  if [ "$final_exact_head" != "$TARGET_MAIN_SHA" ]; then
+  if [ "${remote_ready:-0}" != "1" ] || [ "${can_update:-0}" != "1" ] || [ "$final_exact_head" != "$TARGET_MAIN_SHA" ]; then
     echo "[HOLD] manifest 지정 main SHA에 도달하지 못했습니다: local=${final_exact_head:-없음} expected=$TARGET_MAIN_SHA"
     exit 2
   fi

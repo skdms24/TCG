@@ -34,6 +34,22 @@ EXPECTED = {
 def git(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, check=False)
 
+PARENT = "854f5fd7c1799d38e96b308c377cd6dc5fd7925c"
+CUTOVER = "f94ca5a24cecf2127d78f0ca934b3435261faea7"
+FIXTURE = "execution/tests/test_tablet_delivery_status_v1005.py"
+FIXTURE_SHA256 = "8a5147c1abd32c83300c19ad9d1646e90bc1de64ee923349a18ce06de5037a08"
+MIGRATED = {
+    "execution/tablet_delivery_status_v1005.py": "9491eb261b708ca66c6f0626faba19d0b45ef19c",
+    "tablet_runtime_probe.py": "8c4bee84a2f5285a3c81c9ffdf619635845b58a1",
+}
+
+
+def checked(*args):
+    result = git(*args)
+    assert result.returncode == 0, args
+    return result.stdout
+
+
 def validate_v1005_delivery(path: str) -> bool:
     assert path in PINS, "V1005 path out of scope"
     assert PROOF.is_file() and not PROOF.is_symlink(), "missing proof"
@@ -42,13 +58,28 @@ def validate_v1005_delivery(path: str) -> bool:
     assert git("merge-base", "--is-ancestor", CANDIDATE, "HEAD").returncode == 0
     changes = git("diff", "--name-only", BASE, CANDIDATE, "--", *sorted(WATCHED))
     assert changes.returncode == 0 and changes.stdout.decode().splitlines() == sorted(WATCHED), "unexpected review scope"
+    checked("merge-base", "--is-ancestor", CANDIDATE, PARENT)
+    checked("merge-base", "--is-ancestor", CUTOVER, "HEAD")
+    assert checked("rev-list", "--parents", "-n1", CUTOVER).decode().split() == [CUTOVER, PARENT]
     for name, (digest, length, baseline) in PINS.items():
         target = ROOT / name
         assert target.is_file() and not target.is_symlink(), name
-        data = target.read_bytes()
+        data = checked("show", CANDIDATE + ":" + name)
         assert len(data) == length and hashlib.sha256(data).hexdigest() == digest, name
-        candidate = git("show", CANDIDATE + ":" + name)
-        assert candidate.returncode == 0 and candidate.stdout == data, name
+        assert checked("show", PARENT + ":" + name) == data, name
+        expected = checked("show", CUTOVER + ":" + name)
+        if name in MIGRATED:
+            row = f"100644 blob {MIGRATED[name]}\t{name}\0".encode()
+            assert checked("ls-tree", "-z", CUTOVER, "--", name) == row, name
+        else:
+            assert data == expected, name
+        current = checked("show", "HEAD:" + name)
+        if name == FIXTURE:
+            assert hashlib.sha256(current).hexdigest() == FIXTURE_SHA256, name
+        else:
+            assert current == expected, name
+        assert checked("ls-tree", "-z", "HEAD", "--", name).startswith(b"100644 blob "), name
+        assert target.read_bytes() == current, name
         original = git("show", BASE + ":" + name)
         if baseline is None:
             assert original.returncode != 0, "unexpected original path: " + name
@@ -61,6 +92,17 @@ class MainDeliverySuccessorTests(unittest.TestCase):
         self.assertTrue(validate_v1005_delivery("tablet_runtime_probe.py"))
         self.assertFalse(EXPECTED["main_merge_authorized"])
         self.assertFalse(EXPECTED["physical_tablet_verified"])
+
+    def test_committed_drift_and_wrong_parent_rejected(self):
+        original = checked
+        for key in (("rev-list", "--parents", "-n1", CUTOVER),
+                    ("show", "HEAD:" + FIXTURE),
+                    ("show", "HEAD:execution/tablet_delivery_status_v1005.py")):
+            def changed(*args):
+                return original(*args) + (b"x" if args == key else b"")
+            with self.subTest(key=key), patch(__name__ + ".checked", side_effect=changed):
+                with self.assertRaises(AssertionError):
+                    validate_v1005_delivery("tablet_runtime_probe.py")
 
     def test_unknown_path_never_delegates(self):
         with self.assertRaises(AssertionError):

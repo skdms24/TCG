@@ -1,5 +1,6 @@
 """A CI dependency addition is an exact successor, never a watch exemption."""
 from pathlib import Path
+import subprocess
 import unittest
 from unittest.mock import patch
 import sync_v376_successor_test_support as sync
@@ -19,4 +20,13 @@ class AlignmentDependencyTests(unittest.TestCase):
         name=next(iter(sync.V647_CI_PROOF['reviewed_sha256']));text=(sync.ROOT/name).read_text()
         self.assertIn('python -m pip install --disable-pip-version-check -r requirements.txt',text)
         self.assertIn('python -m unittest -v "${tests[@]}"',text)
-        self.assertIn('Pillow>=13.0,<14',(sync.ROOT/'requirements.txt').read_text())
+        # Preserve the original dependency evidence. Test the successor separately.
+        base = "854f5fd7c1799d38e96b308c377cd6dc5fd7925c"
+        def git(*args):
+            return subprocess.check_output(["git", "--no-replace-objects", *args],
+                                           cwd=sync.ROOT, timeout=30)
+        git("merge-base", "--is-ancestor", base, "HEAD")
+        self.assertEqual(git("show", base + ":requirements.txt"), b"Pillow>=13.0,<14\n")
+        current = b"Pillow>=13.1.0,<14\n"
+        self.assertEqual(git("show", "HEAD:requirements.txt"), current)
+        self.assertEqual((sync.ROOT / "requirements.txt").read_bytes(), current)

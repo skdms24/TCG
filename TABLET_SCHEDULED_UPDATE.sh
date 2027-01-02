@@ -17,7 +17,29 @@ SCHEDULE_HOUR="23"
 SCHEDULE_MINUTE="00"
 SCHEDULER_VERSION="daily-2300-kst-v3"
 HEARTBEAT_STALE_GRACE_SECONDS="3600"
-OFFICIAL_HTTPS="https://github.com/wlghks24/-tcg-grader.git"
+OFFICIAL_HTTPS="https://github.com/skdms24/TCG.git"
+
+is_official_origin() {
+  case "${1:-}" in
+    https://github.com/skdms24/TCG|https://github.com/skdms24/TCG.git|https://github.com/skdms24/TCG/|https://github.com/skdms24/TCG.git/|git@github.com:skdms24/TCG|git@github.com:skdms24/TCG.git|ssh://git@github.com/skdms24/TCG|ssh://git@github.com/skdms24/TCG.git)
+      return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+canonical_origin_config() {
+  # Require exactly one literal origin, and reject Git URL rewriting before a
+  # canonical fetch can write refs/remotes/origin/main.
+  local raw resolved literal
+  # Sentinel preserves trailing blank rows that shell substitution would strip.
+  raw="$(git config --get-all remote.origin.url 2>/dev/null && printf .)" || return 1
+  resolved="$(git remote get-url --all origin 2>/dev/null && printf .)" || return 1
+  literal="$(git ls-remote --get-url "$OFFICIAL_HTTPS" 2>/dev/null && printf .)" || return 1
+  raw="${raw%$'\n.'}"
+  resolved="${resolved%$'\n.'}"
+  literal="${literal%$'\n.'}"
+  is_official_origin "$raw" && [ "$raw" = "$resolved" ] && [ "$literal" = "$OFFICIAL_HTTPS" ]
+}
 
 mkdir -p "$LOG_DIR"
 
@@ -152,6 +174,8 @@ LAST_CHECK=$(now)
 RESULT=$result
 LOCAL_SHA=$local_sha
 REMOTE_SHA=$remote_sha
+SOURCE_REPOSITORY=skdms24/TCG
+SOURCE_REMOTE=$OFFICIAL_HTTPS
 MESSAGE=$message
 EOF_STATUS
   mv "$tmp" "$STATUS_FILE"
@@ -306,6 +330,12 @@ run_update() {
   before="$(sha HEAD)"
   log="${LOG_DIR}/update-$(date '+%Y%m%d-%H%M%S').log"
   echo "[$(now)] 예약 업데이트 확인 시작" | tee -a "$log"
+
+  if ! canonical_origin_config; then
+    write_status "ORIGIN_MISMATCH_HOLD" "새 공식 GitHub origin 확인 실패; 기존 코드·원격 ref 유지" "$before" "unknown"
+    echo "[안전] 새 공식 저장소와 origin 설정이 불일치하여 예약 fetch를 중단합니다." >&2
+    return 12
+  fi
 
   if ! git fetch "$OFFICIAL_HTTPS" refs/heads/main:refs/remotes/origin/main >>"$log" 2>&1; then
     write_status "FETCH_FAILED" "공식 main 확인 실패; 현재 정상 버전 유지" "$before" "unknown"

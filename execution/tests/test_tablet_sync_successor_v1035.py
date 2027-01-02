@@ -63,6 +63,10 @@ def check_source(contract):
     exact_features = reviewed_feature_paths(post, source=CANDIDATE)
     post = [name for name in post if name not in exact_features]
     from execution.precollect_boundary_successor_20261129 import reviewed_precollect_paths
+    if 'TABLET_SCHEDULED_UPDATE.sh' in post:
+        from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
+        validate_scheduler_cutover(CANDIDATE)
+        post.remove('TABLET_SCHEDULED_UPDATE.sh')
     exact_precollect = reviewed_precollect_paths(post, source=CANDIDATE)
     post = [name for name in post if name not in exact_precollect]
     delegated = reviewed_tool_descendants(post, PINS, repo=ROOT, reader=git, current=live)

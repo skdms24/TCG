@@ -37,6 +37,7 @@ concurrency:
 
 jobs:
   package:
+    if: github.repository == 'skdms24/TCG'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:

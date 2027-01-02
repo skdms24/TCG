@@ -63,6 +63,30 @@ def _checked_audit_linkage(name, old_pin, raw):
     return audit.prior._digest(committed)
 
 
+def _verify_v63_workspace(name, raw):
+    """Bind the original V59 helper and the V63 guard proof to their own trees."""
+    assert name == "execution/workspace_review_successor_v1018.py"
+    parent = "4cf5b8b363180363d79a92720240bb6ffbe4e0e2"
+    candidate = "826cfdc29b01e5c211a08db3943b04dd4d70c5db"
+    tree = "113f25555727df444658e84e439c4c6dad8eccf3"
+    assert git("log", "-1", "--format=%P %T", candidate).decode().split() == [parent, tree]
+    git("merge-base", "--is-ancestor", candidate, "HEAD")
+    for ref, blob, size, digest in (
+        (parent, "85afa757d9ff5ea62f5c1d6b2daaa30605f09354", 7496,
+         "1cb879596f43aa9baf8a17c97dddd5ceab5abc41fd6232ee2303b0c6ff78e7ff"),
+        (candidate, "f76a8120ded0b6b5425f747dc69ced36acb1d0d5", 8960,
+         "b69785771307d2584f7c8b9d938b25917ecf2aaaef55588bbfca2f4331d48ec5"),
+    ):
+        expected = f"100644 blob {blob}\t{name}\0".encode()
+        assert git("ls-tree", "-z", ref, "--", name) == expected
+        pin = {"bytes": size, "sha256": digest}
+        data = checked(git("show", ref + ":" + name), pin)
+        assert json.loads(git("show", ref + ":integrity_manifest.json"))["files"][name] == pin
+        if ref == candidate:
+            assert raw == data
+            assert git("ls-tree", "-z", "HEAD", "--", name) == expected
+
+
 @head_validation_request()
 @live_request
 def validate_history_checkout(name,prior_digest,*,repo=None):
@@ -141,7 +165,7 @@ def validate_history_checkout(name,prior_digest,*,repo=None):
             assert git('show',photo_hook+'^:'+n) == merged
             assert git('show',photo_hook+':'+n) == git('show','2962c3bf56e7e4260d7cb551dec27d2a665e101b:'+n)
             git('merge-base','--is-ancestor','2962c3bf56e7e4260d7cb551dec27d2a665e101b','HEAD')
-            assert hashlib.sha256(raw).hexdigest() == '1cb879596f43aa9baf8a17c97dddd5ceab5abc41fd6232ee2303b0c6ff78e7ff'
+            _verify_v63_workspace(n, raw)
             assert raw == git('show','HEAD:'+n)
             assert current[n] == {'sha256': hashlib.sha256(raw).hexdigest(), 'bytes': len(raw)}
         else:

@@ -47,6 +47,10 @@ def validate_v1003_sync():
         event_path = "update_promo_events.py"
         assert validate_events_collection_successor(event_path,events_proof["baseline"][event_path]["sha256"])
         post = [path for path in post if path != event_path]
+    if "TABLET_SCHEDULED_UPDATE.sh" in post:
+        from execution.tablet_tool_recovery_successor_20261127 import validate_scheduler_cutover
+        validate_scheduler_cutover(CANDIDATE)
+        post.remove("TABLET_SCHEDULED_UPDATE.sh")
     assert set(post)==reviewed_workspace_scope_v1018(post, source=CANDIDATE),"post-V1003 source changed"
     for a,b in ((BASE,CANDIDATE),(CANDIDATE,"HEAD")):
         assert subprocess.run(["git","merge-base","--is-ancestor",a,b],cwd=ROOT,capture_output=True,timeout=30).returncode==0
