@@ -3316,8 +3316,8 @@
       "bytes": 4110
     },
     "execution/ci_history_checkout_successor_20261204.py": {
-      "sha256": "2d9a8e6c6098ad397879f7ce57fa7c1abc54f91b96fa435008c31f7d444f7803",
-      "bytes": 11941
+      "sha256": "22369708007821973bc0597411cced76e317f8b74c69d37e29608a96d4c2e0eb",
+      "bytes": 13167
     },
     "execution/ci_regression_budget_successor_20261204.py": {
       "sha256": "68dfec345c579b84be2c57aa0b58feaca59c862a242dee0a4e39154d9dfd2561",
@@ -3800,8 +3800,8 @@
       "bytes": 8261
     },
     "execution/tests/test_ci_history_scope_20261204.py": {
-      "sha256": "52f86b828d0971713b7a9f95225c95a0001b8bb8637b9b5b500e5b93d1a81c69",
-      "bytes": 3658
+      "sha256": "c7af07dca5632bff70478b924a552d2687d84f9499b856d9956e06c1f6817553",
+      "bytes": 4849
     },
     "execution/tests/test_ci_worker_budget_20261204.py": {
       "sha256": "027ca089e77a8a6137e8bea73e4e3419369e5b7c54136fd3f9e10364beaf5012",
