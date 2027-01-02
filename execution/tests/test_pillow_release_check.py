@@ -32,6 +32,15 @@ class ReleaseTests(unittest.TestCase):
     def test_false_clean_still_blocked(self):
         self.assertEqual(self.evaluate([row()])["project"]["status"], gate.CVE)
 
+    def test_minimum_release_boundary(self):
+        for old in ("13.0.1", "13.0.99"):
+            self.assertEqual(self.evaluate([row(old)], old)["runtime"], "BELOW_PROJECT_MINIMUM")
+        version = "13.1.0"
+        self.assertEqual(self.evaluate([row(version)], version)["status"], "READY_FOR_REVIEW")
+        self.assertEqual(self.evaluate([row(version)], "13.0.0")["status"], "HOLD")
+        issue = row(version, vulns=[{"id": gate.CVE}])
+        self.assertEqual(self.evaluate([issue], version)["status"], "HOLD")
+
     def test_stale_tablet(self):
         self.assertEqual(self.evaluate([row("13.99.1")])["runtime"], gate.CVE)
 

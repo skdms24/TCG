@@ -3440,8 +3440,8 @@
       "bytes": 3665
     },
     "execution/pillow_release_check.py": {
-      "sha256": "648fe8ee91f98948ab255262eaa6ba20af2044ceae1688238a50b0a330ba60aa",
-      "bytes": 7862
+      "sha256": "3f831c4d5a45300980e222b1469e0e0e01fbcd411399d4fdfc2f1addea3c61e7",
+      "bytes": 7928
     },
     "execution/precollect_boundary_successor_20261129.py": {
       "sha256": "99201914e55f5f5bfd4a26332ee41227f65182700f0e6646a415b3dc3efabd71",
@@ -3728,8 +3728,8 @@
       "bytes": 3088
     },
     "execution/tests/test_alignment_dependency_v647.py": {
-      "sha256": "98a9958c8e20558bde2b5aa6017d9a3ee9d8d9cd7c63cd72c852852ace1a6d92",
-      "bytes": 1558
+      "sha256": "be18ee4b4dca26b122bc3c02c00adbe213cac2e7b24278c7c64c8e9b5b719bfd",
+      "bytes": 2151
     },
     "execution/tests/test_alignment_partitions_v659.py": {
       "sha256": "8c64c1276535444b1d0e5378feb0b4431b1abf22a1d1c3985c84d4f874d16444",
@@ -4116,8 +4116,8 @@
       "bytes": 3039
     },
     "execution/tests/test_pillow_release_check.py": {
-      "sha256": "658fd0775aec02cb616e7481f8a68268295e9b85eac58cf0c0657e5354806d0e",
-      "bytes": 11172
+      "sha256": "99e1653b6e372c706f311b3d9b160a0c5aeef47f9ede7e3814565b6aac9a41fc",
+      "bytes": 11694
     },
     "execution/tests/test_pokemon_retired_link_migration_v356.py": {
       "sha256": "0f9c27be9f380405ce5e140ccd8363465bcfa22b29e7ea26047fb38ec4513b09",

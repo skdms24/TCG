@@ -27,6 +27,8 @@ def policy(version):
     parts = tuple(map(int, version.split(".")))
     if parts <= (13, 0, 0):
         return CVE
+    if parts < (13, 1, 0):
+        return "BELOW_PROJECT_MINIMUM"
     if parts[0] != 13:
         return "OUTSIDE_PROJECT_RANGE"
     return "REQUIRES_AUDIT"
