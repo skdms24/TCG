@@ -16,8 +16,8 @@
       "bytes": 2896
     },
     ".github/workflows/android-updater-guard.yml": {
-      "sha256": "0a3d6fb18a2bd5c122f23ea5a9c5d64241d17f81c62189b06e524b7883a2f144",
-      "bytes": 9208
+      "sha256": "ea07d81f88bd62204796957fed89ed0b9c4fe239e09874a2bb9bb28062610e93",
+      "bytes": 9233
     },
     ".github/workflows/apply-android-manual-proof-input-v164.yml": {
       "sha256": "9bdbb70899c37a837a57da82f55015084ef742688d0e8c08d6b1f29d78edb4a6",
